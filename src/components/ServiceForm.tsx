@@ -23,13 +23,23 @@ import {
   useState,
 } from "react";
 import { Toast } from "./Toast";
+import { GenerateConfig } from "@/types";
 
-async function createServiceFile(pdfData: ParsedPdfData, mode: ServiceMode) {
+async function createServiceFile(
+  pdfData: ParsedPdfData,
+  _config: GenerateConfig,
+  mode: ServiceMode,
+) {
   if (!pdfData.serviceData[mode]) {
     return;
   }
 
-  const blobOpenLp = await createOpenLpFile(pdfData.serviceData[mode]);
+  const config: GenerateConfig = {
+    ..._config,
+    remainingTheme: [],
+  };
+
+  const blobOpenLp = await createOpenLpFile(pdfData.serviceData[mode], config);
   const blobPpt = await createServicePPT(pdfData, mode);
 
   const zip = new JSZip();
@@ -316,6 +326,10 @@ export function ServiceForm(props: {
     Object.keys(props.data.serviceData)[0] as ServiceMode,
   );
 
+  const [config, setConfig] = useState<GenerateConfig>({
+    enableTheme: false,
+  });
+
   const [error, setError] = useState<string | null>(null);
 
   const serviceData = props.data.serviceData[mode];
@@ -347,7 +361,7 @@ export function ServiceForm(props: {
         onSubmit={async (evt) => {
           evt.preventDefault();
 
-          await createServiceFile(props.data, mode).catch((err) => {
+          await createServiceFile(props.data, config, mode).catch((err) => {
             setError(err.message);
           });
         }}
@@ -357,6 +371,27 @@ export function ServiceForm(props: {
         {serviceData && (
           <>
             <div>
+              <div className="flex items-center mb-4 p-2.5">
+                <input
+                  id="default-checkbox"
+                  type="checkbox"
+                  checked={config.enableTheme}
+                  onChange={(evt) => {
+                    console.log(evt.target.checked);
+                    setConfig({
+                      ...config,
+                      enableTheme: evt.target.checked,
+                    });
+                  }}
+                  className="w-4 h-4 border border-default-medium rounded-xs bg-neutral-secondary-medium focus:ring-2 focus:ring-brand-soft"
+                />
+                <label
+                  htmlFor="default-checkbox"
+                  className="select-none ms-2 text-sm font-medium text-heading"
+                >
+                  Menggunakan background gambar
+                </label>
+              </div>
               <SongInput
                 order={1}
                 data={serviceData}

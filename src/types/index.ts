@@ -17,3 +17,8 @@ export interface SongSlideData extends SongLyricData {
 }
 
 export type SongDb = SongLyricData[];
+
+export interface GenerateConfig {
+  enableTheme: boolean;
+  remainingTheme?: string[];
+}

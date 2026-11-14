@@ -225,3 +225,11 @@ export const ALKITAB_INFO: Record<ServiceMode, string[]> = {
     "Pangungkapon",
   ],
 };
+
+export const THEME_OPTIONS = [
+  "1.bibel-candle",
+  "2.jesus",
+  "3.cross",
+  "4.woman-worship",
+  "5.jesus-cloud",
+];

@@ -1,9 +1,15 @@
 import JSZip from "jszip";
 import { ServiceData } from "./pdf";
 import { getSongData } from "./song";
-import { SERVICE_INFO, SONG_INFO, SongSource } from "@/constants";
+import {
+  SERVICE_INFO,
+  SONG_INFO,
+  SongSource,
+  THEME_OPTIONS,
+} from "@/constants";
 import { loadSongDb } from "./db";
 import { getAlkitabText } from "./alkitab";
+import { GenerateConfig } from "@/types";
 
 export async function createAllOpenLpSongFile(
   source: SongSource,
@@ -28,27 +34,30 @@ export async function createAllOpenLpSongFile(
   return await zip.generateAsync({ type: "blob" });
 }
 
-export async function createOpenLpFile(serviceData?: ServiceData) {
+export async function createOpenLpFile(
+  serviceData: ServiceData | undefined,
+  config: GenerateConfig,
+) {
   if (!serviceData) return null;
 
   const serviceJSON = [
     ...createEmptyService(),
-    await createSongItem(serviceData, 0),
+    await createSongItem(serviceData, config, 0),
     createCustomItem(serviceData, "votum"),
-    await createSongItem(serviceData, 1),
+    await createSongItem(serviceData, config, 1),
     createCustomItem(serviceData, "patik", "patik"),
-    await createSongItem(serviceData, 2),
+    await createSongItem(serviceData, config, 2),
     createCustomItem(serviceData, "dosa"),
-    await createSongItem(serviceData, 3),
+    await createSongItem(serviceData, config, 3),
     createCustomItem(serviceData, "epistel", "epistel"),
     await createBibleItem(serviceData, "epistel"),
-    await createSongItem(serviceData, 4),
+    await createSongItem(serviceData, config, 4),
     createCustomItem(serviceData, "iman"),
     createCustomItem(serviceData, "warta"),
-    await createSongItem(serviceData, 5),
+    await createSongItem(serviceData, config, 5),
     createCustomItem(serviceData, "jamita", "jamita"),
     await createBibleItem(serviceData, "jamita"),
-    await createSongItem(serviceData, 6),
+    await createSongItem(serviceData, config, 6),
     createCustomItem(serviceData, "doa"),
   ];
 
@@ -57,7 +66,11 @@ export async function createOpenLpFile(serviceData?: ServiceData) {
   return await zip.generateAsync({ type: "blob" });
 }
 
-async function createSongItem(serviceData: ServiceData, idx: number) {
+async function createSongItem(
+  serviceData: ServiceData,
+  config: GenerateConfig,
+  idx: number,
+) {
   if (!serviceData.songs[idx]) return createEmptySong();
   const { source, songNum, verses, standVerse } = serviceData.songs[idx];
 
@@ -124,6 +137,16 @@ async function createSongItem(serviceData: ServiceData, idx: number) {
     });
   });
   songJSON.serviceitem.data = slidesData;
+
+  if (config.enableTheme) {
+    if (!config.remainingTheme?.length) {
+      config.remainingTheme = [...THEME_OPTIONS];
+    }
+
+    const i = Math.floor(Math.random() * config.remainingTheme.length);
+    songJSON.serviceitem.header.theme = config.remainingTheme.splice(i, 1)[0];
+    console.log(songJSON.serviceitem.header.theme);
+  }
 
   return songJSON;
 }

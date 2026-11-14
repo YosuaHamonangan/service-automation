@@ -217,6 +217,9 @@ function BibleInput(props: {
           id="underline_select"
           className="w-4/12 p-2.5 border-0 border-b-2 border-gray-200  focus:outline-none"
           defaultValue={info.book}
+          onChange={(evt) => {
+            handleChange({ book: evt.target.value });
+          }}
         >
           {ALKITAB_INFO[props.data.mode].map((str, i) => (
             <option key={i} value={str}>
@@ -284,7 +287,7 @@ function NumberListInput(props: {
 }
 
 function CanvasView(
-  props: { canvas: HTMLCanvasElement } & InputHTMLAttributes<HTMLDivElement>
+  props: { canvas: HTMLCanvasElement } & InputHTMLAttributes<HTMLDivElement>,
 ) {
   const container = useRef<HTMLDivElement>(null);
   HTMLDivElement;
@@ -303,7 +306,7 @@ export function ServiceForm(props: {
   onReset: () => void;
 }) {
   const [mode, setMode] = useState<ServiceMode>(
-    Object.keys(props.data.serviceData)[0] as ServiceMode
+    Object.keys(props.data.serviceData)[0] as ServiceMode,
   );
 
   const serviceData = props.data.serviceData[mode];
@@ -335,7 +338,9 @@ export function ServiceForm(props: {
         onSubmit={async (evt) => {
           evt.preventDefault();
 
-          await createServiceFile(props.data, mode);
+          await createServiceFile(props.data, mode).catch((err) => {
+            console.error("Error creating service file:", err.message);
+          });
         }}
       >
         <ModeSelector value={mode} onChange={setMode} data={props.data} />

@@ -257,7 +257,11 @@ async function createBibleItem(
 
   const mode = serviceData.mode;
   const dataKey = type === "epistel" ? "epistelInfo" : "jamitaInfo";
-  const texts = await getAlkitabText(mode, serviceData[dataKey]);
+  const texts = await getAlkitabText(mode, serviceData[dataKey]).catch(() => {
+    throw new Error(
+      `Gagal mengambil teks Alkitab untuk ${type}: \nBuku ${serviceData[dataKey].book}, Pasal ${serviceData[dataKey].chapter}, Ayat ${serviceData[dataKey].verses}`,
+    );
+  });
   texts.forEach((text, i) => {
     const slideHeader = `<div style="font-size:1.1em;padding-bottom:0.5em">${title}</div>`;
     bibleJSON.serviceitem.data.push({

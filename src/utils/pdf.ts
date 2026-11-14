@@ -394,13 +394,13 @@ async function getWartaImages(
 function getAlkitabInfo(text: string, mode: ServiceMode): AlkitabInfo {
   const textNoSpace = text.replaceAll(" ", "");
   const parts = textNoSpace.match(/(.+?)([0-9]+):(.+)/);
-  if (!parts) return { book: "0", chapter: "1", verses: "1" };
+  if (!parts) return { book: "", chapter: "1", verses: "1" };
 
   const books = ALKITAB_INFO[mode];
   const booksWithoutSpace = books.map((book) => book.replaceAll(" ", ""));
   const bookWithoutSpace = closest(parts[1], booksWithoutSpace);
   const index = booksWithoutSpace.indexOf(bookWithoutSpace);
-  const book = books[index];
+  const book = books[index] ?? "";
 
   const chapter = parts[2];
   const verses = [];

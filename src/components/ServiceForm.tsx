@@ -22,16 +22,15 @@ import {
   useRef,
   useState,
 } from "react";
+import { Toast } from "./Toast";
 
 async function createServiceFile(pdfData: ParsedPdfData, mode: ServiceMode) {
   if (!pdfData.serviceData[mode]) {
     return;
   }
 
-  const [blobOpenLp, blobPpt] = await Promise.all([
-    createOpenLpFile(pdfData.serviceData[mode]),
-    createServicePPT(pdfData, mode),
-  ]);
+  const blobOpenLp = await createOpenLpFile(pdfData.serviceData[mode]);
+  const blobPpt = await createServicePPT(pdfData, mode);
 
   const zip = new JSZip();
   if (blobOpenLp) zip.file("service.osz", blobOpenLp);
@@ -206,6 +205,8 @@ function BibleInput(props: {
     };
     props.onChange(newData);
   }
+
+  const alkitabBooks = ALKITAB_INFO[props.data.mode];
   return (
     <>
       <div className="flex mb-1">
@@ -215,13 +216,19 @@ function BibleInput(props: {
         </label>
         <select
           id="underline_select"
-          className="w-4/12 p-2.5 border-0 border-b-2 border-gray-200  focus:outline-none"
+          className={
+            "w-4/12 p-2.5 border-0 border-b-2 border-gray-200  focus:outline-none" +
+            (!info.book
+              ? " bg-red-50 border-red-500 text-red-900 placeholder-red-700 focus:ring-red-500 dark:bg-gray-700 focus:border-red-500 dark:text-red-500 dark:placeholder-red-500 dark:border-red-500"
+              : "")
+          }
           defaultValue={info.book}
           onChange={(evt) => {
             handleChange({ book: evt.target.value });
           }}
         >
-          {ALKITAB_INFO[props.data.mode].map((str, i) => (
+          <option value="" disabled hidden></option>
+          {alkitabBooks.map((str, i) => (
             <option key={i} value={str}>
               {str}
             </option>
@@ -309,6 +316,8 @@ export function ServiceForm(props: {
     Object.keys(props.data.serviceData)[0] as ServiceMode,
   );
 
+  const [error, setError] = useState<string | null>(null);
+
   const serviceData = props.data.serviceData[mode];
 
   function handleChange(val: ServiceData) {
@@ -339,10 +348,11 @@ export function ServiceForm(props: {
           evt.preventDefault();
 
           await createServiceFile(props.data, mode).catch((err) => {
-            console.error("Error creating service file:", err.message);
+            setError(err.message);
           });
         }}
       >
+        {error && <Toast message={error} />}
         <ModeSelector value={mode} onChange={setMode} data={props.data} />
         {serviceData && (
           <>

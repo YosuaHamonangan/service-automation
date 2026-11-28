@@ -22,9 +22,17 @@ export async function createServicePPT(
     addImageSlide(pptx, pdfData.serviceTableImage);
   }
 
-  for (const item of serviceData.items) {
+  for (const [index, item] of serviceData.items.entries()) {
+    function addSeparator() {
+      if (index > 0) {
+        pptx.addSlide(); // empty separator slide between items
+      }
+    }
+
     switch (item.type) {
       case "alkitab": {
+        addSeparator();
+
         const contents = await getAlkitabText(serviceData.mode, item.info);
         contents.forEach((content) => {
           addTextSlide(pptx, item.reference, content);
@@ -32,11 +40,19 @@ export async function createServicePPT(
         break;
       }
       case "warta":
+        if (!pdfData.wartaImages?.length) {
+          break;
+        }
+
+        addSeparator();
+
         pdfData.wartaImages.forEach((image) => {
           addImageSlide(pptx, image);
         });
         break;
       case "responsoria":
+        addSeparator();
+
         item.text.forEach((text) => {
           addTextSlide(pptx, item.title, text);
         });
@@ -46,30 +62,6 @@ export async function createServicePPT(
 
   return (await pptx.write({ outputType: "blob" })) as Blob;
 }
-
-// const LIMIT = 250;
-// const data2: { title: string; content: string }[] = [];
-// data.forEach(({ title, content }) => {
-//   const contents: string[] = [];
-//   let i = 0;
-//   content.split(".").forEach((str) => {
-//     if (contents[i] === undefined) {
-//       contents[i] = str + ".";
-//       return;
-//     }
-
-//     const newContent = contents[i] + str;
-//     if (newContent.length < LIMIT) {
-//       contents[i] = newContent;
-//     } else {
-//       i++;
-//       contents[i] = str;
-//     }
-//   });
-//   contents.forEach((str) => {
-//     data2.push({ title, content: str });
-//   });
-// });
 
 function addTextSlide(pptx: PptxGenJS, title: string, content: string) {
   const slide = pptx.addSlide();

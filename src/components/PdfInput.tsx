@@ -53,6 +53,7 @@ export function PdfInput(props: Props) {
 
   const handleChange = async (file: File) => {
     const parsedData = await parsePdfData(file, settings);
+    console.log(parsedData);
     props.onChange(parsedData);
   };
 

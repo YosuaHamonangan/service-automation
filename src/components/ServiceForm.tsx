@@ -470,7 +470,7 @@ export function ServiceForm(props: {
     Object.keys(props.data.serviceData)[0] as ServiceMode,
   );
 
-  const [useBackground, setUseBackground] = useState(false);
+  const [useBackground, setUseBackground] = useState(true);
 
   const [error, setError] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);

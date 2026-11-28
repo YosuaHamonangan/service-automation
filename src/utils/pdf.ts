@@ -252,9 +252,9 @@ function parseServiceData(
     const song = (idx: number): ServiceItem => ({
       type: "song",
       ...(songs[idx] ?? {
-        source: SongSource.BE,
+        source: "",
         songNum: "",
-        verses: "all",
+        verses: "",
       }),
     });
     const text = (
@@ -273,21 +273,21 @@ function parseServiceData(
     });
 
     const items: ServiceItem[] = [
-        song(0),
-        text("votum"),
-        song(1),
-        text("patik", patik),
-        song(2),
-        text("dosa"),
-        song(3),
-        alkitab("epistel", epistel),
-        song(4),
-        text("iman"),
-        { type: "warta", title: titles.warta },
-        song(5),
-        alkitab("jamita", jamita),
-        song(6),
-        text("doa"),
+      song(0),
+      text("votum"),
+      song(1),
+      text("patik", patik),
+      song(2),
+      text("dosa"),
+      song(3),
+      alkitab("epistel", epistel),
+      song(4),
+      text("iman"),
+      { type: "warta", title: titles.warta },
+      song(5),
+      alkitab("jamita", jamita),
+      song(6),
+      text("doa"),
     ];
 
     // random backgrounds, no repeat until every option has been used

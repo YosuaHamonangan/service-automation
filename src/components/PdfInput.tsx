@@ -7,7 +7,16 @@ import {
 } from "@/constants";
 import { ParsedPdfData, parsePdfData } from "@/utils/pdf";
 import { InboxOutlined } from "@ant-design/icons";
-import { Button, Collapse, Form, Input, Tabs, Typography, Upload } from "antd";
+import {
+  Button,
+  Collapse,
+  Form,
+  Input,
+  Switch,
+  Tabs,
+  Typography,
+  Upload,
+} from "antd";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -124,7 +133,22 @@ export function PdfInput(props: Props) {
                     {
                       key: "others",
                       label: "Others",
-                      children: renderTextFields(OTHER_FIELDS),
+                      children: (
+                        <>
+                          <Form.Item
+                            label="Generate warta"
+                            extra="Jika aktif, halaman warta dibuat sebagai gambar (preview dan slide PPT)."
+                          >
+                            <Switch
+                              checked={settings.generateWarta}
+                              onChange={(generateWarta) =>
+                                setSettings((s) => ({ ...s, generateWarta }))
+                              }
+                            />
+                          </Form.Item>
+                          {renderTextFields(OTHER_FIELDS)}
+                        </>
+                      ),
                     },
                   ]}
                 />

@@ -117,7 +117,9 @@ export async function parsePdfData(
   return {
     serviceData: parseServiceData(initialSummary, settings),
     serviceTableImage: await getServiceTableImage(initialSummary),
-    wartaImages: await getWartaImages(initialSummary),
+    wartaImages: settings.generateWarta
+      ? await getWartaImages(initialSummary)
+      : [],
   };
 }
 

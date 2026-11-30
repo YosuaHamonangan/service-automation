@@ -25,6 +25,8 @@ export interface PdfParseSettings {
   votumText: string;
   wartaText: string;
   batakText: string;
+  // When on, the warta pages are rendered as images (preview + PPT slides)
+  generateWarta: boolean;
   // Regex sources
   songFormat: string;
   alkitabFormat: string;
@@ -37,6 +39,7 @@ export const DEFAULT_PDF_PARSE_SETTINGS: PdfParseSettings = {
   votumText: "Votum",
   wartaText: "WARTA UMUM",
   batakText: "batak",
+  generateWarta: false,
   songFormat: "(BE|BN|KJ|PKJ|NKB)\\.?No\\.?([0-9a-zA-Z]+):([0-9\\-\\–\\+du]+)(.+)?",
   alkitabFormat: "(.+?)([0-9]+):(.+)",
   modes: {

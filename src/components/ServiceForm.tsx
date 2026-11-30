@@ -12,12 +12,14 @@ import {
   ServiceData,
   ServiceItem,
   SongItem,
-  SongVerseData,
+  TextItem,
+  WartaItem,
+  AlkitabItem,
 } from "@/utils/service";
+import { THEME_OPTIONS } from "@/constants";
 import { createServicePPT } from "@/utils/ppt";
 import JSZip from "jszip";
 import { Fragment, HTMLAttributes, useEffect, useRef, useState } from "react";
-import { GenerateConfig } from "@/types";
 import {
   Alert,
   Button,
@@ -25,27 +27,27 @@ import {
   Col,
   Flex,
   Input,
+  Modal,
   Radio,
   Row,
   Select,
   Typography,
 } from "antd";
+import { PictureOutlined, StopOutlined } from "@ant-design/icons";
 
 async function createServiceFile(
   pdfData: ParsedPdfData,
-  _config: GenerateConfig,
+  useBackground: boolean,
   mode: ServiceMode,
 ) {
   if (!pdfData.serviceData[mode]) {
     return;
   }
 
-  const config: GenerateConfig = {
-    ..._config,
-    remainingTheme: [],
-  };
-
-  const blobOpenLp = await createOpenLpFile(pdfData.serviceData[mode], config);
+  const blobOpenLp = await createOpenLpFile(
+    pdfData.serviceData[mode],
+    useBackground,
+  );
   const blobPpt = await createServicePPT(pdfData, mode);
 
   const zip = new JSZip();
@@ -95,7 +97,7 @@ function SongInput(props: {
 }) {
   const song = props.item;
 
-  function handleChange(val: Partial<SongVerseData>) {
+  function handleChange(val: Partial<SongItem>) {
     props.onChange({ ...song, ...val });
   }
 
@@ -159,6 +161,72 @@ function SongInput(props: {
         />
       </Col>
     </Row>
+  );
+}
+
+/** Row below an item: button showing its background; opens the picker modal on click. */
+function BackgroundRow(props: {
+  value?: string;
+  onChange: (background: string | undefined) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Row gutter={ROW_GUTTER}>
+      <Col offset={COL.order} span={24 - COL.order}>
+        <Button
+          size="small"
+          icon={<PictureOutlined />}
+          onClick={() => setOpen(true)}
+        >
+          {props.value ?? "Tanpa background"}
+        </Button>
+        <BackgroundPicker
+          open={open}
+          value={props.value}
+          onSelect={(background) => {
+            props.onChange(background);
+            setOpen(false);
+          }}
+          onCancel={() => setOpen(false)}
+        />
+      </Col>
+    </Row>
+  );
+}
+
+/** Modal listing the available backgrounds. Shows ids only for now; swap the button content for an image later. */
+function BackgroundPicker(props: {
+  open: boolean;
+  value?: string;
+  onSelect: (background: string | undefined) => void;
+  onCancel: () => void;
+}) {
+  return (
+    <Modal
+      title="Pilih background"
+      open={props.open}
+      footer={null}
+      onCancel={props.onCancel}
+    >
+      <Flex wrap gap={8}>
+        <Button
+          icon={<StopOutlined />}
+          type={props.value === undefined ? "primary" : "default"}
+          onClick={() => props.onSelect(undefined)}
+        >
+          Tanpa background
+        </Button>
+        {THEME_OPTIONS.map((id) => (
+          <Button
+            key={id}
+            type={id === props.value ? "primary" : "default"}
+            onClick={() => props.onSelect(id)}
+          >
+            {id}
+          </Button>
+        ))}
+      </Flex>
+    </Modal>
   );
 }
 
@@ -310,6 +378,7 @@ function CanvasView(
 
 function renderItems(
   serviceData: ServiceData,
+  showBackground: boolean,
   onChange: (data: ServiceData) => void,
 ) {
   function updateItem(idx: number, item: ServiceItem) {
@@ -317,6 +386,17 @@ function renderItems(
     items[idx] = item;
     onChange({ ...serviceData, items });
   }
+
+  const background = (
+    idx: number,
+    item: SongItem | TextItem | WartaItem | AlkitabItem,
+  ) =>
+    showBackground && (
+      <BackgroundRow
+        value={item.background}
+        onChange={(bg) => updateItem(idx, { ...item, background: bg })}
+      />
+    );
 
   let order = 0;
   return serviceData.items.map((item, idx) => {
@@ -328,11 +408,23 @@ function renderItems(
     }
     order++;
 
+    return (
+      <Flex key={idx} vertical gap={4}>
+        {renderItem(item, idx, order)}
+        {background(idx, item)}
+      </Flex>
+    );
+  });
+
+  function renderItem(
+    item: SongItem | TextItem | WartaItem | AlkitabItem,
+    idx: number,
+    order: number,
+  ) {
     switch (item.type) {
       case "song":
         return (
           <SongInput
-            key={idx}
             order={order}
             item={item}
             onChange={(val) => updateItem(idx, val)}
@@ -341,7 +433,6 @@ function renderItems(
       case "text":
         return (
           <TextInput
-            key={idx}
             order={order}
             title={item.title}
             reference={item.reference}
@@ -349,10 +440,10 @@ function renderItems(
           />
         );
       case "warta":
-        return <TextInput key={idx} order={order} title={item.title} />;
+        return <TextInput order={order} title={item.title} />;
       case "alkitab":
         return (
-          <Fragment key={idx}>
+          <>
             <TextInput
               order={order}
               title={item.title}
@@ -364,10 +455,10 @@ function renderItems(
               info={item.info}
               onChange={(info) => updateItem(idx, { ...item, info })}
             />
-          </Fragment>
+          </>
         );
     }
-  });
+  }
 }
 
 export function ServiceForm(props: {
@@ -379,9 +470,7 @@ export function ServiceForm(props: {
     Object.keys(props.data.serviceData)[0] as ServiceMode,
   );
 
-  const [config, setConfig] = useState<GenerateConfig>({
-    enableTheme: false,
-  });
+  const [useBackground, setUseBackground] = useState(false);
 
   const [error, setError] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
@@ -410,7 +499,7 @@ export function ServiceForm(props: {
         evt.preventDefault();
 
         setGenerating(true);
-        await createServiceFile(props.data, config, mode)
+        await createServiceFile(props.data, useBackground, mode)
           .catch((err) => {
             setError(err.message);
           })
@@ -423,19 +512,13 @@ export function ServiceForm(props: {
         {serviceData && (
           <>
             <Checkbox
-              checked={config.enableTheme}
-              onChange={(evt) => {
-                console.log(evt.target.checked);
-                setConfig({
-                  ...config,
-                  enableTheme: evt.target.checked,
-                });
-              }}
+              checked={useBackground}
+              onChange={(evt) => setUseBackground(evt.target.checked)}
             >
               Menggunakan background gambar
             </Checkbox>
             <Flex vertical gap={8}>
-              {renderItems(serviceData, handleChange)}
+              {renderItems(serviceData, useBackground, handleChange)}
             </Flex>
             <Flex justify="flex-end" gap={16}>
               <Button style={{ width: 112 }} onClick={props.onReset}>

@@ -5,6 +5,7 @@ import {
   SERVICE_INFO,
   ServiceMode,
   SongSource,
+  THEME_OPTIONS,
 } from "@/constants";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import "pdfjs-dist/legacy/build/pdf.worker";
@@ -269,9 +270,7 @@ function parseServiceData(
       info: getAlkitabInfo(reference, mode, settings),
     });
 
-    result[mode] = {
-      mode,
-      items: [
+    const items: ServiceItem[] = [
         song(0),
         text("votum"),
         song(1),
@@ -287,8 +286,20 @@ function parseServiceData(
         alkitab("jamita", jamita),
         song(6),
         text("doa"),
-      ],
-    };
+    ];
+
+    // random backgrounds, no repeat until every option has been used
+    let remainingBackgrounds: string[] = [];
+    items.forEach((item) => {
+      if (item.type === "responsoria") return;
+      if (!remainingBackgrounds.length) {
+        remainingBackgrounds = [...THEME_OPTIONS];
+      }
+      const i = Math.floor(Math.random() * remainingBackgrounds.length);
+      item.background = remainingBackgrounds.splice(i, 1)[0];
+    });
+
+    result[mode] = { mode, items };
   });
 
   return result;

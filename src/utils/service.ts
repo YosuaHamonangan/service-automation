@@ -18,13 +18,18 @@ export interface AlkitabInfo {
   verses: string; // e.g. 1,2,3,5
 }
 
+/** Items that get a background (OpenLP theme) id, picked randomly when parsing. */
+export interface BackgroundData {
+  background?: string;
+}
+
 /** A song sung in the service. */
-export interface SongItem extends SongVerseData {
+export interface SongItem extends SongVerseData, BackgroundData {
   type: "song";
 }
 
 /** A Bible reading: custom title slide ("title : reference") + bible slides. */
-export interface AlkitabItem {
+export interface AlkitabItem extends BackgroundData {
   type: "alkitab";
   key: string; // slide tag in OpenLP, e.g. "epistel"
   title: string; // e.g. "Epistel"
@@ -33,7 +38,7 @@ export interface AlkitabItem {
 }
 
 /** A custom text slide. Shows "title : reference" when reference is set, otherwise just title. */
-export interface TextItem {
+export interface TextItem extends BackgroundData {
   type: "text";
   key: string; // slide tag in OpenLP, e.g. "votum"
   title: string;
@@ -41,7 +46,7 @@ export interface TextItem {
 }
 
 /** Placeholder for the announcements; the warta images are inserted here in the PPT. */
-export interface WartaItem {
+export interface WartaItem extends BackgroundData {
   type: "warta";
   title: string;
 }

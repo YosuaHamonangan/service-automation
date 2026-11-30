@@ -5,11 +5,9 @@ import {
   ServiceMode,
   SONG_INFO,
   SongSource,
-  THEME_OPTIONS,
 } from "@/constants";
 import { loadSongDb } from "./db";
 import { getAlkitabText } from "./alkitab";
-import { GenerateConfig } from "@/types";
 
 export async function createAllOpenLpSongFile(
   source: SongSource,
@@ -36,17 +34,18 @@ export async function createAllOpenLpSongFile(
 
 export async function createOpenLpFile(
   serviceData: ServiceData | undefined,
-  config: GenerateConfig,
+  useBackground: boolean,
 ) {
   if (!serviceData) return null;
 
   const serviceJSON: unknown[] = [...createEmptyService()];
+  const theme = (item: { background?: string }) =>
+    useBackground ? (item.background ?? null) : null;
 
-  // sequential on purpose: song themes are picked randomly in service order
-  for (const item of serviceData.items) {
+    for (const item of serviceData.items) {
     switch (item.type) {
       case "song":
-        serviceJSON.push(await createSongItem(item, config));
+        serviceJSON.push(await createSongItem(item, useBackground));
         break;
       case "text":
         serviceJSON.push(
@@ -56,11 +55,14 @@ export async function createOpenLpFile(
             item.reference === undefined
               ? item.title
               : `${item.title} : ${item.reference}`,
+            theme(item),
           ),
         );
         break;
       case "warta":
-        serviceJSON.push(createCustomItem("warta", item.title, item.title));
+        serviceJSON.push(
+          createCustomItem("warta", item.title, item.title, theme(item)),
+        );
         break;
       case "alkitab":
         serviceJSON.push(
@@ -68,9 +70,12 @@ export async function createOpenLpFile(
             item.key,
             item.title,
             `${item.title} : ${item.reference}`,
+            theme(item),
           ),
         );
-        serviceJSON.push(await createBibleItem(serviceData.mode, item));
+        serviceJSON.push(
+          await createBibleItem(serviceData.mode, item, theme(item)),
+        );
         break;
       case "responsoria":
         // only used in the PPT
@@ -83,8 +88,8 @@ export async function createOpenLpFile(
   return await zip.generateAsync({ type: "blob" });
 }
 
-async function createSongItem(song: SongItem, config: GenerateConfig) {
-  const { source, songNum, verses, standVerse } = song;
+async function createSongItem(song: SongItem, useBackground: boolean) {
+  const { source, songNum, verses, standVerse, background } = song;
   if (!songNum) return createEmptySong();
 
   const songData = await getSongData(songNum, source);
@@ -151,14 +156,8 @@ async function createSongItem(song: SongItem, config: GenerateConfig) {
   });
   songJSON.serviceitem.data = slidesData;
 
-  if (config.enableTheme) {
-    if (!config.remainingTheme?.length) {
-      config.remainingTheme = [...THEME_OPTIONS];
-    }
-
-    const i = Math.floor(Math.random() * config.remainingTheme.length);
-    songJSON.serviceitem.header.theme = config.remainingTheme.splice(i, 1)[0];
-    console.log(songJSON.serviceitem.header.theme);
+  if (useBackground && background) {
+    songJSON.serviceitem.header.theme = background;
   }
 
   return songJSON;
@@ -218,8 +217,14 @@ function createEmptySong() {
   };
 }
 
-function createCustomItem(key: string, title: string, text: string) {
+function createCustomItem(
+  key: string,
+  title: string,
+  text: string,
+  theme: string | null = null,
+) {
   const customJSON = createEmptyCustom();
+  customJSON.serviceitem.header.theme = theme;
 
   customJSON.serviceitem.header.title = title;
   customJSON.serviceitem.header.footer = [title];
@@ -238,7 +243,7 @@ function createEmptyCustom() {
       header: {
         name: "custom",
         plugin: "custom",
-        theme: null,
+        theme: null as string | null,
         title: "$title",
         footer: [] as string[],
         type: 1,
@@ -268,8 +273,13 @@ function createEmptyCustom() {
   };
 }
 
-async function createBibleItem(mode: ServiceMode, item: AlkitabItem) {
+async function createBibleItem(
+  mode: ServiceMode,
+  item: AlkitabItem,
+  theme: string | null = null,
+) {
   const bibleJSON = createEmptyBible();
+  bibleJSON.serviceitem.header.theme = theme;
 
   const title = item.reference;
   bibleJSON.serviceitem.header.title = title;
@@ -304,7 +314,7 @@ function createEmptyBible() {
       header: {
         name: "bibles",
         plugin: "bibles",
-        theme: null,
+        theme: null as string | null,
         title: "",
         footer: [] as string[],
         type: 1,

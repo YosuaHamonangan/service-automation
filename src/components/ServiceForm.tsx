@@ -14,16 +14,20 @@ import {
 } from "@/utils/pdf";
 import { createServicePPT } from "@/utils/ppt";
 import JSZip from "jszip";
-import {
-  ChangeEvent,
-  InputHTMLAttributes,
-  MouseEvent,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
-import { Toast } from "./Toast";
+import { HTMLAttributes, useEffect, useRef, useState } from "react";
 import { GenerateConfig } from "@/types";
+import {
+  Alert,
+  Button,
+  Checkbox,
+  Col,
+  Flex,
+  Input,
+  Radio,
+  Row,
+  Select,
+  Typography,
+} from "antd";
 
 async function createServiceFile(
   pdfData: ParsedPdfData,
@@ -50,43 +54,35 @@ async function createServiceFile(
   downloadBlob(blob, "service.zip");
 }
 
+const ROW_GUTTER = 8;
+
+// Shared column grid (sums to 24) so song, text and bible rows line up:
+// order | source / label | number / text / book | verses / chapter | stand verse / bible verses
+const COL = { order: 2, first: 4, second: 8, third: 5, fourth: 5 };
+
 function ModeSelector(props: {
   value: ServiceMode;
   onChange: (value: ServiceMode) => void;
   data: ParsedPdfData;
 }) {
-  function onChange(evt: ChangeEvent<HTMLInputElement>) {
-    props.onChange(evt.target.value as ServiceMode);
-  }
-
   return (
-    <div className="flex">
-      {Object.values(ServiceMode).map((mode) => {
-        if (!props.data.serviceData[mode]) {
-          return null;
-        }
+    <Radio.Group
+      optionType="button"
+      buttonStyle="solid"
+      value={props.value}
+      onChange={(evt) => props.onChange(evt.target.value as ServiceMode)}
+      options={Object.values(ServiceMode)
+        .filter((mode) => props.data.serviceData[mode])
+        .map((mode) => ({ value: mode, label: SERVICE_INFO[mode].label }))}
+    />
+  );
+}
 
-        return (
-          <div key={mode} className="flex items-center ps-3">
-            <input
-              className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 focus:ring-blue-500 dark:focus:ring-blue-600 dark:ring-offset-gray-700 dark:focus:ring-offset-gray-700 focus:ring-2 dark:bg-gray-600 dark:border-gray-500"
-              type="radio"
-              id={`mode-${mode}`}
-              name="mode"
-              checked={props.value === mode}
-              onChange={onChange}
-              value={mode}
-            />
-            <label
-              className="w-full py-3 ms-2 text-gray-900 dark:text-gray-300"
-              htmlFor={`mode-${mode}`}
-            >
-              {SERVICE_INFO[mode].label}
-            </label>
-          </div>
-        );
-      })}
-    </div>
+function OrderCell(props: { order?: number }) {
+  return (
+    <Col span={COL.order}>
+      <Typography.Text strong>{props.order}</Typography.Text>
+    </Col>
   );
 }
 
@@ -108,59 +104,65 @@ function SongInput(props: {
   }
 
   return (
-    <div className="flex mb-1">
-      <div className="w-1/12  p-2.5">{props.order}</div>
-      <select
-        className="w-1/12 p-2.5 border-0 border-b-2 border-gray-200  focus:outline-none"
-        value={song.source}
-        onChange={(evt) => {
-          handleChange({ source: evt.target.value as SongSource });
-        }}
-      >
-        {Object.entries(SongSource).map(([key, val], i) => (
-          <option key={i} value={val}>
-            {key}
-          </option>
-        ))}
-      </select>
-      <input
-        className="w-5/12 p-2.5 border rounded-lg block"
-        value={song.songNum}
-        onChange={(evt) => {
-          handleChange({ songNum: evt.target.value.trim() });
-        }}
-      />
-      <input
-        className="w-2/12 p-2.5 ml-2.5 border rounded-lg block"
-        value={Array.isArray(song.verses) ? song.verses.join(",") : song.verses}
-        onChange={(evt) => {
-          let verses: number[] | "all";
-          if (evt.target.value === "") {
-            verses = "all";
-          } else {
-            verses = evt.target.value
-              .split(",")
-              .map((val) => +val)
-              .filter((val) => !isNaN(val));
-            if (!verses.length) verses.push(1);
+    <Row gutter={ROW_GUTTER} align="middle">
+      <OrderCell order={props.order} />
+      <Col span={COL.first}>
+        <Select
+          style={{ width: "100%" }}
+          value={song.source}
+          onChange={(value) => handleChange({ source: value })}
+          options={Object.entries(SongSource).map(([key, val]) => ({
+            value: val,
+            label: key,
+          }))}
+        />
+      </Col>
+      <Col span={COL.second}>
+        <Input
+          placeholder="Nomor lagu"
+          value={song.songNum}
+          onChange={(evt) => {
+            handleChange({ songNum: evt.target.value.trim() });
+          }}
+        />
+      </Col>
+      <Col span={COL.third}>
+        <Input
+          placeholder="Ayat"
+          value={
+            Array.isArray(song.verses) ? song.verses.join(",") : song.verses
           }
-          handleChange({ verses });
-        }}
-      />
-      <input
-        className="w-2/12 p-2.5 ml-2.5 border rounded-lg block"
-        value={song.standVerse ?? ""}
-        onChange={(evt) => {
-          const val = +evt.target.value.trim();
-          if (!val) {
-            return handleChange({ standVerse: undefined });
-          }
+          onChange={(evt) => {
+            let verses: number[] | "all";
+            if (evt.target.value === "") {
+              verses = "all";
+            } else {
+              verses = evt.target.value
+                .split(",")
+                .map((val) => +val)
+                .filter((val) => !isNaN(val));
+              if (!verses.length) verses.push(1);
+            }
+            handleChange({ verses });
+          }}
+        />
+      </Col>
+      <Col span={COL.fourth}>
+        <Input
+          placeholder="Ayat berdiri"
+          value={song.standVerse ?? ""}
+          onChange={(evt) => {
+            const val = +evt.target.value.trim();
+            if (!val) {
+              return handleChange({ standVerse: undefined });
+            }
 
-          if (isNaN(val)) return;
-          handleChange({ standVerse: val });
-        }}
-      />
-    </div>
+            if (isNaN(val)) return;
+            handleChange({ standVerse: val });
+          }}
+        />
+      </Col>
+    </Row>
   );
 }
 
@@ -174,25 +176,27 @@ function TextInput(props: {
   onChange: (data: ServiceData) => void;
 }) {
   return (
-    <div className="flex mb-1">
-      <div className="w-1/12  p-2.5">{props.order}</div>
-      <div className="w-2/12 p-2.5 whitespace-nowrap overflow-clip">
-        {SERVICE_INFO[props.data.mode].static[props.idx]} :
-      </div>
-      <input
-        className="w-4/12 p-2.5 border rounded-lg block"
-        type="text"
-        value={props.data[props.idx]}
-        onChange={(evt) => {
-          const newData: ServiceData = {
-            ...props.data,
-            songs: [...props.data.songs],
-          };
-          newData[props.idx] = evt.target.value;
-          props.onChange(newData);
-        }}
-      />
-    </div>
+    <Row gutter={ROW_GUTTER} align="middle">
+      <OrderCell order={props.order} />
+      <Col span={COL.first}>
+        <Typography.Text ellipsis>
+          {SERVICE_INFO[props.data.mode].static[props.idx]} :
+        </Typography.Text>
+      </Col>
+      <Col span={COL.second}>
+        <Input
+          value={props.data[props.idx]}
+          onChange={(evt) => {
+            const newData: ServiceData = {
+              ...props.data,
+              songs: [...props.data.songs],
+            };
+            newData[props.idx] = evt.target.value;
+            props.onChange(newData);
+          }}
+        />
+      </Col>
+    </Row>
   );
 }
 
@@ -219,60 +223,54 @@ function BibleInput(props: {
   const alkitabBooks = ALKITAB_INFO[props.data.mode];
   return (
     <>
-      <div className="flex mb-1">
-        <div className="w-3/12"></div>
-        <label htmlFor="underline_select" className="sr-only">
-          Underline select
-        </label>
-        <select
-          id="underline_select"
-          className={
-            "w-4/12 p-2.5 border-0 border-b-2 border-gray-200  focus:outline-none" +
-            (!info.book
-              ? " bg-red-50 border-red-500 text-red-900 placeholder-red-700 focus:ring-red-500 dark:bg-gray-700 focus:border-red-500 dark:text-red-500 dark:placeholder-red-500 dark:border-red-500"
-              : "")
-          }
-          defaultValue={info.book}
-          onChange={(evt) => {
-            handleChange({ book: evt.target.value });
-          }}
-        >
-          <option value="" disabled hidden></option>
-          {alkitabBooks.map((str, i) => (
-            <option key={i} value={str}>
-              {str}
-            </option>
-          ))}
-        </select>
-        <input
-          className="w-2/12 p-2.5 ml-2.5 border rounded-lg block"
-          type="number"
-          value={info.chapter}
-          onChange={(evt) => {
-            handleChange({ chapter: evt.target.value });
-          }}
-        />{" "}
-        <NumberListInput
-          value={info.verses}
-          errorMsg={errors.verses}
-          onChange={([error, verses]) => {
-            setErrors({
-              ...errors,
-              verses: error
-                ? 'Format ayat harus angka dipisah koma CTH "1,2,3"'
-                : undefined,
-            });
-            handleChange({ verses });
-          }}
-        />
-      </div>
+      <Row gutter={ROW_GUTTER} align="middle">
+        <Col span={COL.second} offset={COL.order + COL.first}>
+          <Select
+            style={{ width: "100%" }}
+            showSearch
+            placeholder="Kitab"
+            status={!info.book ? "error" : undefined}
+            value={info.book || undefined}
+            onChange={(value) => {
+              handleChange({ book: value });
+            }}
+            options={alkitabBooks.map((str) => ({ value: str, label: str }))}
+          />
+        </Col>
+        <Col span={COL.third}>
+          <Input
+            type="number"
+            placeholder="Pasal"
+            value={info.chapter}
+            onChange={(evt) => {
+              handleChange({ chapter: evt.target.value });
+            }}
+          />
+        </Col>
+        <Col span={COL.fourth}>
+          <NumberListInput
+            value={info.verses}
+            errorMsg={errors.verses}
+            onChange={([error, verses]) => {
+              setErrors({
+                ...errors,
+                verses: error
+                  ? 'Format ayat harus angka dipisah koma CTH "1,2,3"'
+                  : undefined,
+              });
+              handleChange({ verses });
+            }}
+          />
+        </Col>
+      </Row>
       {errors.verses && (
-        <div className="flex mb-1 text-red-600 dark:text-red-500">
-          <div className="w-1/12"></div>
-          <div className="w-11/12 p-2.5">
-            <span className="font-medium">Error : {errors.verses}</span>
-          </div>
-        </div>
+        <Row gutter={ROW_GUTTER}>
+          <Col offset={COL.order + COL.first}>
+            <Typography.Text type="danger">
+              Error : {errors.verses}
+            </Typography.Text>
+          </Col>
+        </Row>
       )}
     </>
   );
@@ -284,14 +282,9 @@ function NumberListInput(props: {
   onChange: (result: [boolean, string]) => void;
 }) {
   return (
-    <input
-      className={
-        "w-2/12 p-2.5 ml-2.5 border rounded-lg block" +
-        (props.errorMsg
-          ? " bg-red-50 border-red-500 text-red-900 placeholder-red-700 focus:ring-red-500 dark:bg-gray-700 focus:border-red-500 dark:text-red-500 dark:placeholder-red-500 dark:border-red-500"
-          : "")
-      }
-      type="texts"
+    <Input
+      placeholder="Ayat"
+      status={props.errorMsg ? "error" : undefined}
       value={props.value}
       onChange={(evt) => {
         const list = evt.target.value.split(",");
@@ -304,17 +297,17 @@ function NumberListInput(props: {
 }
 
 function CanvasView(
-  props: { canvas: HTMLCanvasElement } & InputHTMLAttributes<HTMLDivElement>,
+  props: { canvas: HTMLCanvasElement } & HTMLAttributes<HTMLDivElement>,
 ) {
+  const { canvas, ...rest } = props;
   const container = useRef<HTMLDivElement>(null);
-  HTMLDivElement;
   useEffect(() => {
     if (!container.current) return;
     container.current.innerHTML = "";
-    container.current.append(props.canvas);
-  }, [container, props.canvas]);
+    container.current.append(canvas);
+  }, [container, canvas]);
 
-  return <div ref={container} {...props} />;
+  return <div ref={container} {...rest} />;
 }
 
 export function ServiceForm(props: {
@@ -331,6 +324,7 @@ export function ServiceForm(props: {
   });
 
   const [error, setError] = useState<string | null>(null);
+  const [generating, setGenerating] = useState(false);
 
   const serviceData = props.data.serviceData[mode];
 
@@ -344,54 +338,43 @@ export function ServiceForm(props: {
     });
   }
 
-  function handleReset(evt: MouseEvent) {
-    evt.preventDefault();
-    props.onReset();
-  }
-
   const images = [
     ...(props.data.serviceTableImage ? [props.data.serviceTableImage] : []),
     ...props.data.wartaImages,
   ];
 
   return (
-    <div className="flex  items-center justify-center">
-      <form
-        className="max-w-4xl mx-auto m-5"
-        onSubmit={async (evt) => {
-          evt.preventDefault();
+    <form
+      style={{ maxWidth: 896, margin: "0 auto" }}
+      onSubmit={async (evt) => {
+        evt.preventDefault();
 
-          await createServiceFile(props.data, config, mode).catch((err) => {
+        setGenerating(true);
+        await createServiceFile(props.data, config, mode)
+          .catch((err) => {
             setError(err.message);
-          });
-        }}
-      >
-        {error && <Toast message={error} />}
+          })
+          .finally(() => setGenerating(false));
+      }}
+    >
+      <Flex vertical gap={16}>
+        {error && <Alert type="error" showIcon message={error} />}
         <ModeSelector value={mode} onChange={setMode} data={props.data} />
         {serviceData && (
           <>
-            <div>
-              <div className="flex items-center mb-4 p-2.5">
-                <input
-                  id="default-checkbox"
-                  type="checkbox"
-                  checked={config.enableTheme}
-                  onChange={(evt) => {
-                    console.log(evt.target.checked);
-                    setConfig({
-                      ...config,
-                      enableTheme: evt.target.checked,
-                    });
-                  }}
-                  className="w-4 h-4 border border-default-medium rounded-xs bg-neutral-secondary-medium focus:ring-2 focus:ring-brand-soft"
-                />
-                <label
-                  htmlFor="default-checkbox"
-                  className="select-none ms-2 text-sm font-medium text-heading"
-                >
-                  Menggunakan background gambar
-                </label>
-              </div>
+            <Checkbox
+              checked={config.enableTheme}
+              onChange={(evt) => {
+                console.log(evt.target.checked);
+                setConfig({
+                  ...config,
+                  enableTheme: evt.target.checked,
+                });
+              }}
+            >
+              Menggunakan background gambar
+            </Checkbox>
+            <Flex vertical gap={8}>
               <SongInput
                 order={1}
                 data={serviceData}
@@ -468,31 +451,36 @@ export function ServiceForm(props: {
                 idx={6}
                 onChange={handleChange}
               />
-            </div>
-            <div className="flex justify-end px-10">
-              <button
-                onClick={handleReset}
-                className="text-white m-4 bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 font-medium rounded-lg w-28 py-2 dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800"
-              >
+            </Flex>
+            <Flex justify="flex-end" gap={16}>
+              <Button style={{ width: 112 }} onClick={props.onReset}>
                 Reset
-              </button>
+              </Button>
+              <Button
+                style={{ width: 112 }}
+                type="primary"
+                htmlType="submit"
+                loading={generating}
+              >
+                Generate
+              </Button>
+            </Flex>
 
-              <input
-                className="text-white m-4 bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 font-medium rounded-lg w-28 py-2 dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800"
-                type="submit"
-                value="Generate"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mt-10">
+            <Row gutter={[16, 16]} style={{ marginTop: 24 }}>
               {images.map((image, i) => {
-                image.className = "h-auto max-w-full rounded-lg";
-                return <CanvasView key={i} canvas={image} />;
+                image.style.width = "100%";
+                image.style.height = "auto";
+                image.style.borderRadius = "8px";
+                return (
+                  <Col key={i} xs={12} md={8}>
+                    <CanvasView canvas={image} />
+                  </Col>
+                );
               })}
-            </div>
+            </Row>
           </>
         )}
-      </form>
-    </div>
+      </Flex>
+    </form>
   );
 }

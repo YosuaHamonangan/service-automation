@@ -6,15 +6,17 @@ import {
 } from "@/constants";
 import { downloadBlob } from "@/utils/blob";
 import { createOpenLpFile } from "@/utils/openLp";
+import { ParsedPdfData } from "@/utils/pdf";
 import {
   AlkitabInfo,
-  ParsedPdfData,
   ServiceData,
+  ServiceItem,
+  SongItem,
   SongVerseData,
-} from "@/utils/pdf";
+} from "@/utils/service";
 import { createServicePPT } from "@/utils/ppt";
 import JSZip from "jszip";
-import { HTMLAttributes, useEffect, useRef, useState } from "react";
+import { Fragment, HTMLAttributes, useEffect, useRef, useState } from "react";
 import { GenerateConfig } from "@/types";
 import {
   Alert,
@@ -88,19 +90,13 @@ function OrderCell(props: { order?: number }) {
 
 function SongInput(props: {
   order: number;
-  data: ServiceData;
-  idx: number;
-  onChange: (data: ServiceData) => void;
+  item: SongItem;
+  onChange: (item: SongItem) => void;
 }) {
-  const song = props.data.songs[props.idx] ?? {};
+  const song = props.item;
 
   function handleChange(val: Partial<SongVerseData>) {
-    const newData: ServiceData = {
-      ...props.data,
-      songs: [...props.data.songs],
-    };
-    newData.songs[props.idx] = { ...song, ...val };
-    props.onChange(newData);
+    props.onChange({ ...song, ...val });
   }
 
   return (
@@ -166,61 +162,63 @@ function SongInput(props: {
   );
 }
 
+/** Text row: editable when the item has a reference, label only otherwise. */
 function TextInput(props: {
   order: number;
-  data: ServiceData;
-  idx: Exclude<
-    keyof ServiceData,
-    "songs" | "mode" | "epistelInfo" | "jamitaInfo" | "responsoriaText"
-  >;
-  onChange: (data: ServiceData) => void;
+  title: string;
+  reference?: string;
+  onChange?: (reference: string) => void;
 }) {
+  const editable = props.reference !== undefined && props.onChange;
   return (
     <Row gutter={ROW_GUTTER} align="middle">
       <OrderCell order={props.order} />
-      <Col span={COL.first}>
+      <Col span={editable ? COL.first : 24 - COL.order}>
         <Typography.Text ellipsis>
-          {SERVICE_INFO[props.data.mode].static[props.idx]} :
+          {props.title}
+          {editable ? " :" : ""}
         </Typography.Text>
       </Col>
-      <Col span={COL.second}>
-        <Input
-          value={props.data[props.idx]}
-          onChange={(evt) => {
-            const newData: ServiceData = {
-              ...props.data,
-              songs: [...props.data.songs],
-            };
-            newData[props.idx] = evt.target.value;
-            props.onChange(newData);
-          }}
-        />
-      </Col>
+      {editable && (
+        <Col span={COL.second}>
+          <Input
+            value={props.reference}
+            onChange={(evt) => props.onChange?.(evt.target.value)}
+          />
+        </Col>
+      )}
     </Row>
   );
 }
 
+function ResponsoriaPreview(props: { title: string; text: string[] }) {
+  return (
+    <Flex vertical gap={4}>
+      <Typography.Text type="secondary">{props.title}</Typography.Text>
+      <Input.TextArea
+        readOnly
+        autoSize
+        value={props.text.join("\n")}
+        style={{ width: "100%" }}
+      />
+    </Flex>
+  );
+}
+
 function BibleInput(props: {
-  data: ServiceData;
-  idx: "epistelInfo" | "jamitaInfo";
-  onChange: (data: ServiceData) => void;
+  mode: ServiceMode;
+  info: AlkitabInfo;
+  onChange: (info: AlkitabInfo) => void;
 }) {
   const [errors, setErrors] = useState<Partial<AlkitabInfo>>({});
 
-  const info = props.data[props.idx];
+  const info = props.info;
 
   function handleChange(val: Partial<AlkitabInfo>) {
-    const newData: ServiceData = {
-      ...props.data,
-    };
-    newData[props.idx] = {
-      ...info,
-      ...val,
-    };
-    props.onChange(newData);
+    props.onChange({ ...info, ...val });
   }
 
-  const alkitabBooks = ALKITAB_INFO[props.data.mode];
+  const alkitabBooks = ALKITAB_INFO[props.mode];
   return (
     <>
       <Row gutter={ROW_GUTTER} align="middle">
@@ -310,6 +308,68 @@ function CanvasView(
   return <div ref={container} {...rest} />;
 }
 
+function renderItems(
+  serviceData: ServiceData,
+  onChange: (data: ServiceData) => void,
+) {
+  function updateItem(idx: number, item: ServiceItem) {
+    const items = [...serviceData.items];
+    items[idx] = item;
+    onChange({ ...serviceData, items });
+  }
+
+  let order = 0;
+  return serviceData.items.map((item, idx) => {
+    // responsoria is only used for the PPT: read-only full width preview
+    if (item.type === "responsoria") {
+      return (
+        <ResponsoriaPreview key={idx} title={item.title} text={item.text} />
+      );
+    }
+    order++;
+
+    switch (item.type) {
+      case "song":
+        return (
+          <SongInput
+            key={idx}
+            order={order}
+            item={item}
+            onChange={(val) => updateItem(idx, val)}
+          />
+        );
+      case "text":
+        return (
+          <TextInput
+            key={idx}
+            order={order}
+            title={item.title}
+            reference={item.reference}
+            onChange={(reference) => updateItem(idx, { ...item, reference })}
+          />
+        );
+      case "warta":
+        return <TextInput key={idx} order={order} title={item.title} />;
+      case "alkitab":
+        return (
+          <Fragment key={idx}>
+            <TextInput
+              order={order}
+              title={item.title}
+              reference={item.reference}
+              onChange={(reference) => updateItem(idx, { ...item, reference })}
+            />
+            <BibleInput
+              mode={serviceData.mode}
+              info={item.info}
+              onChange={(info) => updateItem(idx, { ...item, info })}
+            />
+          </Fragment>
+        );
+    }
+  });
+}
+
 export function ServiceForm(props: {
   data: ParsedPdfData;
   onChange: (data: ParsedPdfData) => void;
@@ -375,82 +435,7 @@ export function ServiceForm(props: {
               Menggunakan background gambar
             </Checkbox>
             <Flex vertical gap={8}>
-              <SongInput
-                order={1}
-                data={serviceData}
-                idx={0}
-                onChange={handleChange}
-              />
-              {/* votum */}
-              <SongInput
-                order={3}
-                data={serviceData}
-                idx={1}
-                onChange={handleChange}
-              />
-              <TextInput
-                order={4}
-                data={serviceData}
-                idx="patik"
-                onChange={handleChange}
-              />
-              <SongInput
-                order={5}
-                data={serviceData}
-                idx={2}
-                onChange={handleChange}
-              />
-              {/* pengakuan dosa*/}
-              <SongInput
-                order={7}
-                data={serviceData}
-                idx={3}
-                onChange={handleChange}
-              />
-              <TextInput
-                order={8}
-                data={serviceData}
-                idx="epistel"
-                onChange={handleChange}
-              />
-              <BibleInput
-                data={serviceData}
-                idx="epistelInfo"
-                onChange={handleChange}
-              />
-              <SongInput
-                order={9}
-                data={serviceData}
-                idx={4}
-                onChange={handleChange}
-              />
-              {/* pengakuan iman*/}
-              {/* koor*/}
-              {/* warta*/}
-              {/* koor*/}
-              <SongInput
-                order={14}
-                data={serviceData}
-                idx={5}
-                onChange={handleChange}
-              />
-              <TextInput
-                order={15}
-                data={serviceData}
-                idx="jamita"
-                onChange={handleChange}
-              />
-              <BibleInput
-                data={serviceData}
-                idx="jamitaInfo"
-                onChange={handleChange}
-              />
-              <SongInput
-                order={17}
-                data={serviceData}
-                idx={6}
-                onChange={handleChange}
-              />
+              {renderItems(serviceData, handleChange)}
             </Flex>
             <Flex justify="flex-end" gap={16}>
               <Button style={{ width: 112 }} onClick={props.onReset}>

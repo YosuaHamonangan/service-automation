@@ -1,8 +1,8 @@
 import JSZip from "jszip";
-import { ServiceData } from "./pdf";
+import { AlkitabItem, ServiceData, SongItem } from "./service";
 import { getSongData } from "./song";
 import {
-  SERVICE_INFO,
+  ServiceMode,
   SONG_INFO,
   SongSource,
   THEME_OPTIONS,
@@ -40,39 +40,52 @@ export async function createOpenLpFile(
 ) {
   if (!serviceData) return null;
 
-  const serviceJSON = [
-    ...createEmptyService(),
-    await createSongItem(serviceData, config, 0),
-    createCustomItem(serviceData, "votum"),
-    await createSongItem(serviceData, config, 1),
-    createCustomItem(serviceData, "patik", "patik"),
-    await createSongItem(serviceData, config, 2),
-    createCustomItem(serviceData, "dosa"),
-    await createSongItem(serviceData, config, 3),
-    createCustomItem(serviceData, "epistel", "epistel"),
-    await createBibleItem(serviceData, "epistel"),
-    await createSongItem(serviceData, config, 4),
-    createCustomItem(serviceData, "iman"),
-    createCustomItem(serviceData, "warta"),
-    await createSongItem(serviceData, config, 5),
-    createCustomItem(serviceData, "jamita", "jamita"),
-    await createBibleItem(serviceData, "jamita"),
-    await createSongItem(serviceData, config, 6),
-    createCustomItem(serviceData, "doa"),
-  ];
+  const serviceJSON: unknown[] = [...createEmptyService()];
+
+  // sequential on purpose: song themes are picked randomly in service order
+  for (const item of serviceData.items) {
+    switch (item.type) {
+      case "song":
+        serviceJSON.push(await createSongItem(item, config));
+        break;
+      case "text":
+        serviceJSON.push(
+          createCustomItem(
+            item.key,
+            item.title,
+            item.reference === undefined
+              ? item.title
+              : `${item.title} : ${item.reference}`,
+          ),
+        );
+        break;
+      case "warta":
+        serviceJSON.push(createCustomItem("warta", item.title, item.title));
+        break;
+      case "alkitab":
+        serviceJSON.push(
+          createCustomItem(
+            item.key,
+            item.title,
+            `${item.title} : ${item.reference}`,
+          ),
+        );
+        serviceJSON.push(await createBibleItem(serviceData.mode, item));
+        break;
+      case "responsoria":
+        // only used in the PPT
+        break;
+    }
+  }
 
   const zip = new JSZip();
   zip.file("service_data.osj", JSON.stringify(serviceJSON));
   return await zip.generateAsync({ type: "blob" });
 }
 
-async function createSongItem(
-  serviceData: ServiceData,
-  config: GenerateConfig,
-  idx: number,
-) {
-  if (!serviceData.songs[idx]) return createEmptySong();
-  const { source, songNum, verses, standVerse } = serviceData.songs[idx];
+async function createSongItem(song: SongItem, config: GenerateConfig) {
+  const { source, songNum, verses, standVerse } = song;
+  if (!songNum) return createEmptySong();
 
   const songData = await getSongData(songNum, source);
   if (!songData) return createEmptySong();
@@ -205,23 +218,15 @@ function createEmptySong() {
   };
 }
 
-function createCustomItem(
-  serviceData: ServiceData,
-  staticKey: keyof (typeof SERVICE_INFO)["INDO"]["static"],
-  dataKey?: Exclude<keyof ServiceData, "songs">,
-) {
+function createCustomItem(key: string, title: string, text: string) {
   const customJSON = createEmptyCustom();
-
-  const mode = serviceData.mode;
-  const title = SERVICE_INFO[mode].static[staticKey];
-  const text = dataKey ? `${title} : ${serviceData[dataKey]}` : title;
 
   customJSON.serviceitem.header.title = title;
   customJSON.serviceitem.header.footer = [title];
   customJSON.serviceitem.data.push({
     title: text,
     raw_slide: text,
-    verseTag: staticKey,
+    verseTag: key,
   });
 
   return customJSON;
@@ -263,13 +268,10 @@ function createEmptyCustom() {
   };
 }
 
-async function createBibleItem(
-  serviceData: ServiceData,
-  type: "epistel" | "jamita",
-) {
+async function createBibleItem(mode: ServiceMode, item: AlkitabItem) {
   const bibleJSON = createEmptyBible();
 
-  const title = serviceData[type];
+  const title = item.reference;
   bibleJSON.serviceitem.header.title = title;
   bibleJSON.serviceitem.header.footer = [title];
   bibleJSON.serviceitem.header.data.bibles.push({
@@ -278,11 +280,10 @@ async function createBibleItem(
     permissions: "",
   });
 
-  const mode = serviceData.mode;
-  const dataKey = type === "epistel" ? "epistelInfo" : "jamitaInfo";
-  const texts = await getAlkitabText(mode, serviceData[dataKey]).catch(() => {
+  const { info } = item;
+  const texts = await getAlkitabText(mode, info).catch(() => {
     throw new Error(
-      `Gagal mengambil teks Alkitab untuk ${type}: \nBuku ${serviceData[dataKey].book}, Pasal ${serviceData[dataKey].chapter}, Ayat ${serviceData[dataKey].verses}`,
+      `Gagal mengambil teks Alkitab untuk ${item.key}: \nBuku ${info.book}, Pasal ${info.chapter}, Ayat ${info.verses}`,
     );
   });
   texts.forEach((text, i) => {

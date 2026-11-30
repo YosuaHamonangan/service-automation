@@ -5,23 +5,33 @@ Baca seluruh file yang dilampirkan, lalu hasilkan TEPAT 1 objek JSON bertipe `Se
 
 ATURAN OUTPUT
 1. Balas hanya dengan JSON yang valid (bisa langsung di-parse oleh JSON.parse). Tanpa penjelasan, tanpa komentar, tanpa tulisan tambahan di luar JSON.
-2. Semua field wajib ada. Jika suatu data tidak ditemukan di file, isi string kosong "", array kosong [], atau objek AlkitabInfo dengan string kosong. Jangan mengarang data.
+2. Jika suatu data tidak ditemukan di file, isi string kosong "", array kosong [], atau objek AlkitabInfo dengan string kosong. Jangan mengarang data.
 3. Jangan mengubah, mengurangi, menambah, atau memperbaiki tulisan apa pun dari file (termasuk ejaan, tanda baca, dan huruf besar/kecil).
-4. Pertahankan urutan sesuai file (urutan lagu dan urutan responsoria).
+4. `items` harus berurutan persis sesuai urutan acara di file dari awal sampai akhir kebaktian.
 
 ATURAN PER FIELD
 - mode: "BATAK" jika file berbahasa Batak, "INDO" jika berbahasa Indonesia.
-- songs: satu elemen untuk setiap lagu (ende) dalam kebaktian, sesuai urutan di file.
-  - source: harus salah satu dari BE, BN, KJ, PKJ, NKB.
-  - songNum: nomor lagu saja sebagai string (e.g. "123" atau "101a"), tanpa nama buku.
-  - verses: array nomor bait (e.g. [1, 2, 4]); gunakan "all" jika seluruh bait dinyanyikan.
-  - standVerse: isi hanya jika file menyebutkan bait yang dinyanyikan sambil berdiri; jika tidak ada, hilangkan field ini.
-- patik, epistel, jamita: isi sesuai bagian tersebut di file.
-- epistelInfo dan jamitaInfo:
-  - book: nama kitab harus persis sama dengan salah satu nama di ALKITAB_INFO sesuai mode yang dipilih.
-  - chapter: nomor pasal.
-  - verses: nomor ayat sebagai string (e.g. "1,2,3,5" atau "1-5").
-- responsoriaText: semua bagian kebaktian yang bukan lagu (votum, pengakuan dosa, epistel, doa, dan lainnya), satu elemen untuk setiap bagian. Setiap dialog dalam text adalah satu elemen array dengan awalan penutur seperti di file (e.g. "H: ...", "U: ...").
+- items: satu elemen untuk setiap bagian acara kebaktian, dengan `type` yang sesuai:
+  - "song": lagu (ende).
+    - source: harus salah satu dari BE, BN, KJ, PKJ, NKB.
+    - songNum: nomor lagu saja sebagai string (e.g. "123" atau "101a"), tanpa nama buku.
+    - verses: array nomor bait (e.g. [1, 2, 4]); gunakan "all" jika seluruh bait dinyanyikan.
+    - standVerse: isi hanya jika file menyebutkan bait yang dinyanyikan sambil berdiri; jika tidak ada, hilangkan field ini.
+  - "alkitab": pembacaan Alkitab (epistel dan khotbah/jamita).
+    - key: "epistel" atau "jamita".
+    - title: judul bagian sesuai file (e.g. "Epistel", "Khotbah").
+    - reference: teks bacaan sesuai file (e.g. "Roma 8:1-5").
+    - info.book: nama kitab harus persis sama dengan salah satu nama di ALKITAB_INFO sesuai mode yang dipilih.
+    - info.chapter: nomor pasal.
+    - info.verses: nomor ayat sebagai string (e.g. "1,2,3,5"; ubah rentang "1-5" menjadi "1,2,3,4,5").
+  - "text": bagian acara yang ditampilkan sebagai 1 slide judul saja (e.g. votum, pengakuan dosa, pengakuan iman, doa persembahan, berkat).
+    - key: kata kunci huruf kecil tanpa spasi (e.g. "votum", "dosa", "iman", "doa").
+    - title: judul bagian sesuai file, tanpa angka.
+    - reference: isi hanya jika bagian tersebut punya keterangan di file (e.g. patik / hukum taurat: "Mazmur 1:1-3"); jika tidak ada, hilangkan field ini.
+  - "warta": tempat pembacaan warta jemaat. Isi title sesuai file.
+  - "responsoria": bacaan responsoria / dialog dari bagian non-lagu (votum, pengakuan dosa, doa, dan lainnya). Letakkan tepat setelah item yang bersangkutan.
+    - title: judul yang ada pada file, tanpa angka.
+    - text: setiap dialog adalah satu elemen array dengan awalan penutur seperti di file (e.g. "H: ...", "U: ...").
 
 DEFINISI TIPE
 export enum ServiceMode {
@@ -169,41 +179,53 @@ export const ALKITAB_INFO: Record<ServiceMode, string[]> = {
 
 
 export enum SongSource {
-  BE = "BE",
-  BN = "BN",
-  KJ = "KJ",
-  PKJ = "PKJ",
-  NKB = "NKB",
-}
-
-export interface SongVerseData {
-  source: SongSource; // sumber buku lagu
-  songNum: string; // nomor lagunya saja. e.g. 123 atau 101a
-  verses: number[] | "all";
-  standVerse?: number;
-}
-
-// untuk semua text yang bukan lagu, termasuk votum, pengakuan dosa, epistel, doa, dan proses lainnya
-export interface ResponsoriaTextData {
-  title: string; // judul yang ada pada file. tidak perlu menggunakan angka e.g. "Epistel"
-  text: string[]; // text responsoria, setiap element untuk 1 dialog e.g. ["H: ....", "U: ..."]
+  BE = "BE",
+  BN = "BN",
+  KJ = "KJ",
+  PKJ = "PKJ",
+  NKB = "NKB",
 }
 
 export interface AlkitabInfo {
-  book: string;
-  chapter: string;
-  verses: string; // e.g. 1,2,3,5
+  book: string;
+  chapter: string;
+  verses: string; // e.g. 1,2,3,5
 }
 
+export type ServiceItem =
+  | {
+      type: "song";
+      source: SongSource; // sumber buku lagu
+      songNum: string; // nomor lagunya saja. e.g. 123 atau 101a
+      verses: number[] | "all";
+      standVerse?: number;
+    }
+  | {
+      type: "alkitab";
+      key: "epistel" | "jamita";
+      title: string;
+      reference: string;
+      info: AlkitabInfo;
+    }
+  | {
+      type: "text";
+      key: string;
+      title: string;
+      reference?: string;
+    }
+  | {
+      type: "warta";
+      title: string;
+    }
+  | {
+      type: "responsoria";
+      title: string; // judul pada file, tanpa angka. e.g. "Pengakuan Dosa"
+      text: string[]; // setiap element untuk 1 dialog e.g. ["H: ....", "U: ..."]
+    };
+
 export interface ServiceData {
-  mode: ServiceMode;
-  songs: SongVerseData[];
-  patik: string;
-  epistel: string;
-  epistelInfo: AlkitabInfo;
-  jamita: string;
-  jamitaInfo: AlkitabInfo;
-  responsoriaText: ResponsoriaTextData[];
+  mode: ServiceMode;
+  items: ServiceItem[]; // berurutan sesuai acara kebaktian
 }
 
 Sebelum membalas, periksa kembali bahwa JSON valid, nama kitab sesuai ALKITAB_INFO, dan tidak ada teks dari file yang berubah. Balas hanya dengan JSON.

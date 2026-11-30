@@ -1,6 +1,7 @@
 import { ServiceMode } from "@/constants";
 import { EXTRACT_PROMPT } from "@/constants/prompt";
-import { ParsedPdfData, ServiceData } from "@/utils/pdf";
+import { ParsedPdfData } from "@/utils/pdf";
+import { ServiceData } from "@/utils/service";
 import { CopyOutlined, ExportOutlined, QuestionOutlined } from "@ant-design/icons";
 import { App, Button, Flex, Input, Typography } from "antd";
 import Link from "next/link";
@@ -65,6 +66,9 @@ export function JsonInput(props: { onChange: (data: ParsedPdfData) => void }) {
           onClick={() => {
             try {
               const data: ServiceData = JSON.parse(json);
+              if (!Array.isArray(data.items)) {
+                throw new Error("items must be an array");
+              }
 
               const parsedData: ParsedPdfData = {
                 serviceData: {

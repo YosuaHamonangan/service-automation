@@ -2,6 +2,7 @@ import {
   ALKITAB_INFO,
   DEFAULT_PDF_PARSE_SETTINGS,
   PdfParseSettings,
+  SERVICE_INFO,
   ServiceMode,
   SongSource,
 } from "@/constants";
@@ -10,6 +11,12 @@ import "pdfjs-dist/legacy/build/pdf.worker";
 import { RenderParameters, TextItem } from "pdfjs-dist/types/src/display/api";
 import { closest } from "fastest-levenshtein";
 import { PDFPageProxy } from "pdfjs-dist/types/web/interfaces";
+import {
+  AlkitabInfo,
+  ServiceData,
+  ServiceItem,
+  SongVerseData,
+} from "./service";
 
 const IMAGE_PDF_SCALING = 2;
 
@@ -24,34 +31,12 @@ const POS_TOLERANCE = 0.3;
 
 const normalize = (text: string) => text.trim().replaceAll(" ", "");
 
-export interface SongVerseData {
-  source: SongSource;
-  songNum: string;
-  verses: number[] | "all";
-  standVerse?: number;
-}
-
-export interface ResponsoriaTextData {
-  title: string;
-  text: string[];
-}
-
-export interface AlkitabInfo {
-  book: string;
-  chapter: string;
-  verses: string; // e.g. 1,2,3,5
-}
-
-export interface ServiceData {
-  mode: ServiceMode;
-  songs: SongVerseData[];
-  patik: string;
-  epistel: string;
-  epistelInfo: AlkitabInfo;
-  jamita: string;
-  jamitaInfo: AlkitabInfo;
-  responsoriaText: ResponsoriaTextData[];
-}
+export type {
+  AlkitabInfo,
+  ServiceData,
+  ServiceItem,
+  SongVerseData,
+} from "./service";
 
 export type ServiceDataList = Partial<Record<ServiceMode, ServiceData>>;
 
@@ -259,15 +244,50 @@ function parseServiceData(
     const epistel = findMatch(modeRegex.epistelFormat);
     const jamita = findMatch(modeRegex.jamitaFormat);
 
+    const titles = SERVICE_INFO[mode].static;
+    // empty slot keeps the service layout when fewer songs were found
+    const song = (idx: number): ServiceItem => ({
+      type: "song",
+      ...(songs[idx] ?? {
+        source: SongSource.BE,
+        songNum: "",
+        verses: "all",
+      }),
+    });
+    const text = (
+      key: keyof typeof titles,
+      reference?: string,
+    ): ServiceItem => ({ type: "text", key, title: titles[key], reference });
+    const alkitab = (
+      key: "epistel" | "jamita",
+      reference: string,
+    ): ServiceItem => ({
+      type: "alkitab",
+      key,
+      title: titles[key],
+      reference,
+      info: getAlkitabInfo(reference, mode, settings),
+    });
+
     result[mode] = {
       mode,
-      songs,
-      patik,
-      epistel,
-      epistelInfo: getAlkitabInfo(epistel, mode, settings),
-      jamita,
-      jamitaInfo: getAlkitabInfo(jamita, mode, settings),
-      responsoriaText: [],
+      items: [
+        song(0),
+        text("votum"),
+        song(1),
+        text("patik", patik),
+        song(2),
+        text("dosa"),
+        song(3),
+        alkitab("epistel", epistel),
+        song(4),
+        text("iman"),
+        { type: "warta", title: titles.warta },
+        song(5),
+        alkitab("jamita", jamita),
+        song(6),
+        text("doa"),
+      ],
     };
   });
 

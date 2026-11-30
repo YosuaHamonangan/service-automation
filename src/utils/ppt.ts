@@ -22,28 +22,27 @@ export async function createServicePPT(
     addImageSlide(pptx, pdfData.serviceTableImage);
   }
 
-  const epistel = await getAlkitabText(
-    serviceData.mode,
-    serviceData.epistelInfo,
-  );
-  epistel.forEach((content) => {
-    addTextSlide(pptx, serviceData.epistel, content);
-  });
-
-  pdfData.wartaImages.forEach((image) => {
-    addImageSlide(pptx, image);
-  });
-
-  serviceData.responsoriaText.forEach((responsoria) => {
-    responsoria.text.forEach((text) => {
-      addTextSlide(pptx, responsoria.title, text);
-    });
-  });
-
-  const jamita = await getAlkitabText(serviceData.mode, serviceData.jamitaInfo);
-  jamita.forEach((content) => {
-    addTextSlide(pptx, serviceData.jamita, content);
-  });
+  for (const item of serviceData.items) {
+    switch (item.type) {
+      case "alkitab": {
+        const contents = await getAlkitabText(serviceData.mode, item.info);
+        contents.forEach((content) => {
+          addTextSlide(pptx, item.reference, content);
+        });
+        break;
+      }
+      case "warta":
+        pdfData.wartaImages.forEach((image) => {
+          addImageSlide(pptx, image);
+        });
+        break;
+      case "responsoria":
+        item.text.forEach((text) => {
+          addTextSlide(pptx, item.title, text);
+        });
+        break;
+    }
+  }
 
   return (await pptx.write({ outputType: "blob" })) as Blob;
 }

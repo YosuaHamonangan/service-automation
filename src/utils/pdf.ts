@@ -1,6 +1,7 @@
 import {
   ALKITAB_INFO,
-  SERVICE_INFO,
+  DEFAULT_PDF_PARSE_SETTINGS,
+  PdfParseSettings,
   ServiceMode,
   SongSource,
 } from "@/constants";
@@ -20,15 +21,8 @@ interface LineItems {
 }
 
 const POS_TOLERANCE = 0.3;
-const TOP_BOUND = "Acara Kebaktian Minggu";
-const BOT_BOUND = "Pelayan Kebaktian Minggu";
-const VOTUM_TEXT = "Votum";
-const WARTA_TEXT = "WARTA UMUM";
 
-const topBoundFilter = TOP_BOUND.trim().replaceAll(" ", "");
-const botBoundFilter = BOT_BOUND.trim().replaceAll(" ", "");
-const votumFilter = VOTUM_TEXT.trim().replaceAll(" ", "");
-const wartaFilter = WARTA_TEXT.trim().replaceAll(" ", "");
+const normalize = (text: string) => text.trim().replaceAll(" ", "");
 
 export interface SongVerseData {
   source: SongSource;
@@ -84,7 +78,13 @@ interface PdfInitialSummary {
   wartaPage?: PDFPageProxy;
 }
 
-export async function parsePdfData(pdfFile: File): Promise<ParsedPdfData> {
+export async function parsePdfData(
+  pdfFile: File,
+  settings: PdfParseSettings = DEFAULT_PDF_PARSE_SETTINGS,
+): Promise<ParsedPdfData> {
+  const topBoundFilter = normalize(settings.topBound);
+  const botBoundFilter = normalize(settings.botBound);
+  const wartaFilter = normalize(settings.wartaText);
   const pdfDocument = await getDocument(await pdfFile.arrayBuffer()).promise;
 
   const initialSummary: PdfInitialSummary = {
@@ -129,13 +129,17 @@ export async function parsePdfData(pdfFile: File): Promise<ParsedPdfData> {
   }
 
   return {
-    serviceData: parseServiceData(initialSummary),
+    serviceData: parseServiceData(initialSummary, settings),
     serviceTableImage: await getServiceTableImage(initialSummary),
     wartaImages: await getWartaImages(initialSummary),
   };
 }
 
-function parseServiceData(initialSummary: PdfInitialSummary): ServiceDataList {
+function parseServiceData(
+  initialSummary: PdfInitialSummary,
+  settings: PdfParseSettings,
+): ServiceDataList {
+  const votumFilter = normalize(settings.votumText);
   const { topBound, botBound } = initialSummary.serviceTableData;
   const pdfData = initialSummary.pdfData.filter((lineItems) => {
     const y = getY(lineItems);
@@ -148,7 +152,9 @@ function parseServiceData(initialSummary: PdfInitialSummary): ServiceDataList {
   });
 
   const hasBatak = pdfData.some((lineItems) => {
-    return lineItems.text.toLowerCase().includes("batak");
+    return lineItems.text
+      .toLowerCase()
+      .includes(settings.batakText.toLowerCase());
   });
 
   const votumItem: TextItem[] = [];
@@ -177,6 +183,7 @@ function parseServiceData(initialSummary: PdfInitialSummary): ServiceDataList {
   }
 
   modes.forEach((mode, index) => {
+    const modeRegex = settings.modes[mode];
     let leftBound = 0;
     let rightBound = 0;
     switch (index) {
@@ -213,9 +220,7 @@ function parseServiceData(initialSummary: PdfInitialSummary): ServiceDataList {
     const songs: SongVerseData[] = [];
     lines.forEach((text) => {
       text = text.replace(/ /g, "");
-      const result = text.match(
-        /(BE|BN|KJ|PKJ|NKB)\.?No\.?([0-9a-zA-Z]+):([0-9\-\–\+du]+)(.+)?/,
-      );
+      const result = text.match(new RegExp(settings.songFormat));
 
       if (!result) return;
 
@@ -237,9 +242,7 @@ function parseServiceData(initialSummary: PdfInitialSummary): ServiceDataList {
       } else {
         verses.push(+verseText);
       }
-      let standVerse = result[4]?.match(
-        new RegExp(SERVICE_INFO[mode].standFormat),
-      )?.[1];
+      let standVerse = result[4]?.match(new RegExp(modeRegex.standFormat))?.[1];
       songs.push({
         source,
         songNum,
@@ -248,29 +251,22 @@ function parseServiceData(initialSummary: PdfInitialSummary): ServiceDataList {
       });
     });
 
-    const patik =
-      lines
-        .find((str) => str.match(new RegExp(SERVICE_INFO[mode].patikFormat)))
-        ?.match(new RegExp(SERVICE_INFO[mode].patikFormat))?.[1] ?? "";
-
-    const epistel =
-      lines
-        .find((str) => str.match(new RegExp(SERVICE_INFO[mode].epistelFormat)))
-        ?.match(new RegExp(SERVICE_INFO[mode].epistelFormat))?.[1] ?? "";
-
-    const jamita =
-      lines
-        .find((str) => str.match(new RegExp(SERVICE_INFO[mode].jamitaFormat)))
-        ?.match(new RegExp(SERVICE_INFO[mode].jamitaFormat))?.[1] ?? "";
+    const findMatch = (format: string) => {
+      const regex = new RegExp(format);
+      return lines.find((str) => regex.test(str))?.match(regex)?.[1] ?? "";
+    };
+    const patik = findMatch(modeRegex.patikFormat);
+    const epistel = findMatch(modeRegex.epistelFormat);
+    const jamita = findMatch(modeRegex.jamitaFormat);
 
     result[mode] = {
       mode,
       songs,
       patik,
       epistel,
-      epistelInfo: getAlkitabInfo(epistel, mode),
+      epistelInfo: getAlkitabInfo(epistel, mode, settings),
       jamita,
-      jamitaInfo: getAlkitabInfo(jamita, mode),
+      jamitaInfo: getAlkitabInfo(jamita, mode, settings),
       responsoriaText: [],
     };
   });
@@ -391,9 +387,13 @@ async function getWartaImages(
   ]);
 }
 
-function getAlkitabInfo(text: string, mode: ServiceMode): AlkitabInfo {
+function getAlkitabInfo(
+  text: string,
+  mode: ServiceMode,
+  settings: PdfParseSettings,
+): AlkitabInfo {
   const textNoSpace = text.replaceAll(" ", "");
-  const parts = textNoSpace.match(/(.+?)([0-9]+):(.+)/);
+  const parts = textNoSpace.match(new RegExp(settings.alkitabFormat));
   if (!parts) return { book: "", chapter: "1", verses: "1" };
 
   const books = ALKITAB_INFO[mode];

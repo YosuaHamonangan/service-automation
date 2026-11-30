@@ -11,14 +11,54 @@ export enum SongSource {
   NKB = "NKB",
 }
 
+export interface ModePdfRegex {
+  patikFormat: string;
+  epistelFormat: string;
+  jamitaFormat: string;
+  standFormat: string;
+}
+
+export interface PdfParseSettings {
+  // Plain text markers (spaces are ignored when matching)
+  topBound: string;
+  botBound: string;
+  votumText: string;
+  wartaText: string;
+  batakText: string;
+  // Regex sources
+  songFormat: string;
+  alkitabFormat: string;
+  modes: Record<ServiceMode, ModePdfRegex>;
+}
+
+export const DEFAULT_PDF_PARSE_SETTINGS: PdfParseSettings = {
+  topBound: "Acara Kebaktian Minggu",
+  botBound: "Pelayan Kebaktian Minggu",
+  votumText: "Votum",
+  wartaText: "WARTA UMUM",
+  batakText: "batak",
+  songFormat: "(BE|BN|KJ|PKJ|NKB)\\.?No\\.?([0-9a-zA-Z]+):([0-9\\-\\–\\+du]+)(.+)?",
+  alkitabFormat: "(.+?)([0-9]+):(.+)",
+  modes: {
+    [ServiceMode.INDO]: {
+      patikFormat: "Hukum Taurat\\ ?:?\\ ?(.+)",
+      epistelFormat: "Epistel\\ ?:?\\ ?(.+)",
+      jamitaFormat: "Khotbah\\ ?:?\\ ?(.+)",
+      standFormat: "ayat([0-9]+)berdiri",
+    },
+    [ServiceMode.BATAK]: {
+      patikFormat: "Patik\\ ?:?\\ ?(.+)",
+      epistelFormat: "Epistel\\ ?:?\\ ?(.+)",
+      jamitaFormat: "Khotbah\\ ?:?\\ ?(.+)",
+      standFormat: "ayat([0-9]+)jongjong",
+    },
+  },
+};
+
 export const SERVICE_INFO = {
   [ServiceMode.INDO]: {
     label: "Indonesia",
     alkitabDb: "/db/alkitab/indo/",
-    patikFormat: "Hukum Taurat\\ ?:?\\ ?(.+)",
-    epistelFormat: "Epistel\\ ?:?\\ ?(.+)",
-    jamitaFormat: "Khotbah\\ ?:?\\ ?(.+)",
-    standFormat: "ayat([0-9]+)berdiri",
     static: {
       votum: "Votum – Introitus – Doa",
       patik: "Hukum Taurat",
@@ -33,10 +73,6 @@ export const SERVICE_INFO = {
   [ServiceMode.BATAK]: {
     label: "Batak",
     alkitabDb: "/db/alkitab/batak/",
-    patikFormat: "Patik\\ ?:?\\ ?(.+)",
-    epistelFormat: "Epistel\\ ?:?\\ ?(.+)",
-    jamitaFormat: "Khotbah\\ ?:?\\ ?(.+)",
-    standFormat: "ayat([0-9]+)jongjong",
     static: {
       votum: "Votum – Introitus – Tangiang",
       patik: "Patik",

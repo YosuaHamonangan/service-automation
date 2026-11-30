@@ -3,6 +3,7 @@ import { EXTRACT_PROMPT } from "@/constants/prompt";
 import { ParsedPdfData, ServiceData } from "@/utils/pdf";
 import { CopyOutlined, ExportOutlined, QuestionOutlined } from "@ant-design/icons";
 import { App, Button, Flex, Input, Typography } from "antd";
+import Link from "next/link";
 import { useState } from "react";
 
 export function JsonInput(props: { onChange: (data: ParsedPdfData) => void }) {
@@ -84,6 +85,11 @@ export function JsonInput(props: { onChange: (data: ParsedPdfData) => void }) {
           Submit
         </Button>
       </div>
+
+      <Typography.Paragraph type="secondary" style={{ textAlign: "center" }}>
+        Sudah punya file Warta Jemaat?{" "}
+        <Link href="/">Upload file Warta Jemaat</Link>
+      </Typography.Paragraph>
     </Flex>
   );
 }

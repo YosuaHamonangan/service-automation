@@ -7,7 +7,8 @@ import {
 } from "@/constants";
 import { ParsedPdfData, parsePdfData } from "@/utils/pdf";
 import { InboxOutlined } from "@ant-design/icons";
-import { Button, Collapse, Form, Input, Tabs, Upload } from "antd";
+import { Button, Collapse, Form, Input, Tabs, Typography, Upload } from "antd";
+import Link from "next/link";
 import { useState } from "react";
 
 interface Props {
@@ -46,11 +47,7 @@ export function PdfInput(props: Props) {
     props.onChange(parsedData);
   };
 
-  const setMode = (
-    mode: ServiceMode,
-    key: keyof ModePdfRegex,
-    value: string,
-  ) =>
+  const setMode = (mode: ServiceMode, key: keyof ModePdfRegex, value: string) =>
     setSettings((s) => ({
       ...s,
       modes: { ...s.modes, [mode]: { ...s.modes[mode], [key]: value } },
@@ -88,6 +85,13 @@ export function PdfInput(props: Props) {
         </p>
         <p className="ant-upload-hint">Input PDF Warta Jemaat</p>
       </Upload.Dragger>
+
+      <Typography.Paragraph
+        type="secondary"
+        style={{ marginTop: 12, textAlign: "center" }}
+      >
+        Tidak ada Warta Jemaat? Buat dari <Link href="/json">Buku Acara</Link>
+      </Typography.Paragraph>
 
       <Collapse
         style={{ marginTop: 16 }}

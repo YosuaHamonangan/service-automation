@@ -17,6 +17,11 @@ const nextConfig = {
     "rc-input",
     "rc-upload",
   ],
+  // Import .md files as raw strings (used for the extraction prompt).
+  webpack(config) {
+    config.module.rules.push({ test: /\.md$/, type: "asset/source" });
+    return config;
+  },
 };
 
 export default nextConfig;

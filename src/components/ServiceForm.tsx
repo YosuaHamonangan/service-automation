@@ -222,7 +222,7 @@ function BackgroundRow(props: { name: ItemName }) {
   );
 }
 
-/** Modal listing the available backgrounds. Shows ids only for now; swap the button content for an image later. */
+/** Modal listing the available backgrounds with thumbnails from public/images/thumbnails. */
 function BackgroundPicker(props: {
   open: boolean;
   value?: string;
@@ -249,8 +249,18 @@ function BackgroundPicker(props: {
             key={id}
             type={id === props.value ? "primary" : "default"}
             onClick={() => props.onSelect(id)}
+            style={{ height: "auto", padding: 4 }}
           >
-            {id}
+            <Flex vertical align="center" gap={4}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={`/images/thumbnails/${id}.jpg`}
+                alt={id}
+                width={160}
+                style={{ borderRadius: 4, display: "block" }}
+              />
+              <span>{id}</span>
+            </Flex>
           </Button>
         ))}
       </Flex>

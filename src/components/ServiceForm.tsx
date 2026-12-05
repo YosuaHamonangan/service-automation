@@ -8,8 +8,6 @@ import { downloadBlob } from "@/utils/blob";
 import { createOpenLpFile } from "@/utils/openLp";
 import { ParsedPdfData } from "@/utils/pdf";
 import {
-  AlkitabInfo,
-  ServiceData,
   ServiceItem,
   SongItem,
   TextItem,
@@ -19,13 +17,15 @@ import {
 import { THEME_OPTIONS } from "@/constants";
 import { createServicePPT } from "@/utils/ppt";
 import JSZip from "jszip";
-import { Fragment, HTMLAttributes, useEffect, useRef, useState } from "react";
+import { HTMLAttributes, useEffect, useRef, useState } from "react";
 import {
   Alert,
   Button,
   Checkbox,
   Col,
+  Dropdown,
   Flex,
+  Form,
   Input,
   Modal,
   Radio,
@@ -33,7 +33,13 @@ import {
   Select,
   Typography,
 } from "antd";
-import { PictureOutlined, StopOutlined } from "@ant-design/icons";
+import {
+  DeleteOutlined,
+  HolderOutlined,
+  PictureOutlined,
+  PlusOutlined,
+  StopOutlined,
+} from "@ant-design/icons";
 
 async function createServiceFile(
   pdfData: ParsedPdfData,
@@ -64,6 +70,12 @@ const ROW_GUTTER = 8;
 // order | source / label | number / text / book | verses / chapter | stand verse / bible verses
 const COL = { order: 2, first: 4, second: 8, third: 5, fourth: 5 };
 
+/** Form.Item without the default bottom margin; the row gap handles spacing. */
+const ITEM_STYLE = { margin: 0 };
+
+type FormValues = { items: ServiceItem[]; useBackground: boolean };
+type ItemName = (string | number)[];
+
 function ModeSelector(props: {
   value: ServiceMode;
   onChange: (value: ServiceMode) => void;
@@ -85,110 +97,126 @@ function ModeSelector(props: {
 function OrderCell(props: { order?: number }) {
   return (
     <Col span={COL.order}>
-      <Typography.Text strong>{props.order}</Typography.Text>
+      <Typography.Text strong style={{ lineHeight: "32px" }}>
+        {props.order}
+      </Typography.Text>
     </Col>
   );
 }
 
-function SongInput(props: {
-  order: number;
-  item: SongItem;
-  onChange: (item: SongItem) => void;
-}) {
-  const song = props.item;
+/** Verses are stored as number[] | "all" but edited as "1,2,3". */
+const versesFieldProps = {
+  getValueProps: (value: number[] | "all" | undefined) => ({
+    value: Array.isArray(value) ? value.join(",") : (value ?? ""),
+  }),
+  normalize: (value: string) =>
+    value
+      .split(",")
+      .map((val) => val.trim())
+      .filter((val) => val !== "" && !isNaN(+val))
+      .map((val) => +val),
+};
 
-  function handleChange(val: Partial<SongItem>) {
-    props.onChange({ ...song, ...val });
-  }
-
+function SongInput(props: { order: number; name: ItemName }) {
+  const { name } = props;
   return (
-    <Row gutter={ROW_GUTTER} align="middle">
+    <Row gutter={ROW_GUTTER} align="top">
       <OrderCell order={props.order} />
       <Col span={COL.first}>
-        <Select
-          style={{ width: "100%" }}
-          value={song.source}
-          onChange={(value) => handleChange({ source: value })}
-          options={Object.entries(SongSource).map(([key, val]) => ({
-            value: val,
-            label: key,
-          }))}
-        />
+        <Form.Item
+          style={ITEM_STYLE}
+          name={[...name, "source"]}
+          rules={[{ required: true, message: "Wajib diisi" }]}
+        >
+          <Select
+            style={{ width: "100%" }}
+            placeholder="Sumber"
+            options={Object.entries(SongSource).map(([key, val]) => ({
+              value: val,
+              label: key,
+            }))}
+          />
+        </Form.Item>
       </Col>
       <Col span={COL.second}>
-        <Input
-          placeholder="Nomor lagu"
-          value={song.songNum}
-          onChange={(evt) => {
-            handleChange({ songNum: evt.target.value.trim() });
-          }}
-        />
+        <Form.Item
+          style={ITEM_STYLE}
+          name={[...name, "songNum"]}
+          normalize={(value: string) => value.trim()}
+          rules={[{ required: true, whitespace: true, message: "Wajib diisi" }]}
+        >
+          <Input placeholder="Nomor lagu" />
+        </Form.Item>
       </Col>
       <Col span={COL.third}>
-        <Input
-          placeholder="Ayat"
-          value={
-            Array.isArray(song.verses) ? song.verses.join(",") : song.verses
-          }
-          onChange={(evt) => {
-            let verses: number[] | "all";
-            if (evt.target.value === "") {
-              verses = "all";
-            } else {
-              verses = evt.target.value
-                .split(",")
-                .map((val) => +val)
-                .filter((val) => !isNaN(val));
-              if (!verses.length) verses.push(1);
-            }
-            handleChange({ verses });
-          }}
-        />
+        <Form.Item
+          style={ITEM_STYLE}
+          name={[...name, "verses"]}
+          {...versesFieldProps}
+          rules={[
+            {
+              validator: (_, value: number[] | "all" | undefined) =>
+                value === "all" || (Array.isArray(value) && value.length)
+                  ? Promise.resolve()
+                  : Promise.reject(new Error("Wajib diisi")),
+            },
+          ]}
+        >
+          <Input placeholder="Ayat" />
+        </Form.Item>
       </Col>
       <Col span={COL.fourth}>
-        <Input
-          placeholder="Ayat berdiri"
-          value={song.standVerse ?? ""}
-          onChange={(evt) => {
-            const val = +evt.target.value.trim();
-            if (!val) {
-              return handleChange({ standVerse: undefined });
-            }
-
-            if (isNaN(val)) return;
-            handleChange({ standVerse: val });
+        <Form.Item
+          style={ITEM_STYLE}
+          name={[...name, "standVerse"]}
+          getValueProps={(value?: number) => ({ value: value ?? "" })}
+          normalize={(value: string) => {
+            const val = +value.trim();
+            return val && !isNaN(val) ? val : undefined;
           }}
-        />
+        >
+          <Input placeholder="Ayat berdiri" />
+        </Form.Item>
       </Col>
     </Row>
   );
 }
 
-/** Row below an item: button showing its background; opens the picker modal on click. */
-function BackgroundRow(props: {
+/** Button showing the chosen background; opens the picker modal on click. Works as a Form.Item control. */
+function BackgroundButton(props: {
   value?: string;
-  onChange: (background: string | undefined) => void;
+  onChange?: (background: string | undefined) => void;
 }) {
   const [open, setOpen] = useState(false);
   return (
+    <>
+      <Button
+        size="small"
+        icon={<PictureOutlined />}
+        onClick={() => setOpen(true)}
+      >
+        {props.value ?? "Tanpa background"}
+      </Button>
+      <BackgroundPicker
+        open={open}
+        value={props.value}
+        onSelect={(background) => {
+          props.onChange?.(background);
+          setOpen(false);
+        }}
+        onCancel={() => setOpen(false)}
+      />
+    </>
+  );
+}
+
+function BackgroundRow(props: { name: ItemName }) {
+  return (
     <Row gutter={ROW_GUTTER}>
       <Col offset={COL.order} span={24 - COL.order}>
-        <Button
-          size="small"
-          icon={<PictureOutlined />}
-          onClick={() => setOpen(true)}
-        >
-          {props.value ?? "Tanpa background"}
-        </Button>
-        <BackgroundPicker
-          open={open}
-          value={props.value}
-          onSelect={(background) => {
-            props.onChange(background);
-            setOpen(false);
-          }}
-          onCancel={() => setOpen(false)}
-        />
+        <Form.Item style={ITEM_STYLE} name={[...props.name, "background"]}>
+          <BackgroundButton />
+        </Form.Item>
       </Col>
     </Row>
   );
@@ -234,25 +262,24 @@ function BackgroundPicker(props: {
 function TextInput(props: {
   order: number;
   title: string;
-  reference?: string;
-  onChange?: (reference: string) => void;
+  name: ItemName;
+  editable?: boolean;
 }) {
-  const editable = props.reference !== undefined && props.onChange;
+  const { editable } = props;
   return (
-    <Row gutter={ROW_GUTTER} align="middle">
+    <Row gutter={ROW_GUTTER} align="top">
       <OrderCell order={props.order} />
       <Col span={editable ? COL.first : 24 - COL.order}>
-        <Typography.Text ellipsis>
+        <Typography.Text ellipsis style={{ lineHeight: "32px" }}>
           {props.title}
           {editable ? " :" : ""}
         </Typography.Text>
       </Col>
       {editable && (
         <Col span={COL.second}>
-          <Input
-            value={props.reference}
-            onChange={(evt) => props.onChange?.(evt.target.value)}
-          />
+          <Form.Item style={ITEM_STYLE} name={[...props.name, "reference"]}>
+            <Input />
+          </Form.Item>
         </Col>
       )}
     </Row>
@@ -273,92 +300,51 @@ function ResponsoriaPreview(props: { title: string; text: string[] }) {
   );
 }
 
-function BibleInput(props: {
-  mode: ServiceMode;
-  info: AlkitabInfo;
-  onChange: (info: AlkitabInfo) => void;
-}) {
-  const [errors, setErrors] = useState<Partial<AlkitabInfo>>({});
-
-  const info = props.info;
-
-  function handleChange(val: Partial<AlkitabInfo>) {
-    props.onChange({ ...info, ...val });
-  }
-
+function BibleInput(props: { mode: ServiceMode; name: ItemName }) {
+  const infoName = [...props.name, "info"];
   const alkitabBooks = ALKITAB_INFO[props.mode];
   return (
-    <>
-      <Row gutter={ROW_GUTTER} align="middle">
-        <Col span={COL.second} offset={COL.order + COL.first}>
+    <Row gutter={ROW_GUTTER} align="top">
+      <Col span={COL.second} offset={COL.order + COL.first}>
+        <Form.Item
+          style={ITEM_STYLE}
+          name={[...infoName, "book"]}
+          rules={[{ required: true, message: "Wajib diisi" }]}
+        >
           <Select
             style={{ width: "100%" }}
             showSearch
             placeholder="Kitab"
-            status={!info.book ? "error" : undefined}
-            value={info.book || undefined}
-            onChange={(value) => {
-              handleChange({ book: value });
-            }}
             options={alkitabBooks.map((str) => ({ value: str, label: str }))}
           />
-        </Col>
-        <Col span={COL.third}>
-          <Input
-            type="number"
-            placeholder="Pasal"
-            value={info.chapter}
-            onChange={(evt) => {
-              handleChange({ chapter: evt.target.value });
-            }}
-          />
-        </Col>
-        <Col span={COL.fourth}>
-          <NumberListInput
-            value={info.verses}
-            errorMsg={errors.verses}
-            onChange={([error, verses]) => {
-              setErrors({
-                ...errors,
-                verses: error
-                  ? 'Format ayat harus angka dipisah koma CTH "1,2,3"'
-                  : undefined,
-              });
-              handleChange({ verses });
-            }}
-          />
-        </Col>
-      </Row>
-      {errors.verses && (
-        <Row gutter={ROW_GUTTER}>
-          <Col offset={COL.order + COL.first}>
-            <Typography.Text type="danger">
-              Error : {errors.verses}
-            </Typography.Text>
-          </Col>
-        </Row>
-      )}
-    </>
-  );
-}
-
-function NumberListInput(props: {
-  value: string;
-  errorMsg?: String;
-  onChange: (result: [boolean, string]) => void;
-}) {
-  return (
-    <Input
-      placeholder="Ayat"
-      status={props.errorMsg ? "error" : undefined}
-      value={props.value}
-      onChange={(evt) => {
-        const list = evt.target.value.split(",");
-        const error = list.some((val) => !val || isNaN(+val));
-
-        props.onChange([error, evt.target.value]);
-      }}
-    />
+        </Form.Item>
+      </Col>
+      <Col span={COL.third}>
+        <Form.Item style={ITEM_STYLE} name={[...infoName, "chapter"]}>
+          <Input type="number" placeholder="Pasal" />
+        </Form.Item>
+      </Col>
+      <Col span={COL.fourth}>
+        <Form.Item
+          style={ITEM_STYLE}
+          name={[...infoName, "verses"]}
+          rules={[
+            {
+              validator: (_, value: string | undefined) =>
+                !value || value.split(",").some((v) => !v || isNaN(+v))
+                  ? Promise.reject(
+                      new Error(
+                        'Format ayat harus angka dipisah koma CTH "1,2,3"',
+                      ),
+                    )
+                  : Promise.resolve(),
+            },
+          ]}
+        >
+          <Input placeholder="Ayat" />
+        </Form.Item>
+      </Col>
+    </Row>
   );
 }
 
@@ -376,85 +362,186 @@ function CanvasView(
   return <div ref={container} {...rest} />;
 }
 
-function renderItems(
-  serviceData: ServiceData,
-  showBackground: boolean,
-  onChange: (data: ServiceData) => void,
-) {
-  function updateItem(idx: number, item: ServiceItem) {
-    const items = [...serviceData.items];
-    items[idx] = item;
-    onChange({ ...serviceData, items });
-  }
+/** Blank items for the "add row" menu. Text / bible keys are only OpenLP slide tags, so they just need to be unique. */
+const NEW_ITEMS: { label: string; create: () => ServiceItem }[] = [
+  {
+    label: "Lagu",
+    create: () => ({
+      type: "song",
+      source: undefined as unknown as SongSource,
+      songNum: "",
+      verses: [],
+    }),
+  },
+  // {
+  //   label: "Teks",
+  //   create: () => ({
+  //     type: "text",
+  //     key: `text-${Date.now()}`,
+  //     title: "Teks",
+  //     reference: "",
+  //   }),
+  // },
+  {
+    label: "Alkitab",
+    create: () => ({
+      type: "alkitab",
+      key: `alkitab-${Date.now()}`,
+      title: "Bacaan Alkitab",
+      reference: "",
+      info: { book: "", chapter: "", verses: "" },
+    }),
+  },
+];
 
-  const background = (
-    idx: number,
-    item: SongItem | TextItem | WartaItem | AlkitabItem,
-  ) =>
-    showBackground && (
-      <BackgroundRow
-        value={item.background}
-        onChange={(bg) => updateItem(idx, { ...item, background: bg })}
-      />
-    );
+/** Renders every item of the service; field values live in the surrounding Form.List. */
+function ServiceItems(props: {
+  mode: ServiceMode;
+  fallbackItems: ServiceItem[];
+  showBackground: boolean;
+}) {
+  const { mode, showBackground } = props;
+  const form = Form.useFormInstance();
+  // read the live list (not the parent's props) so add / move / remove render right away
+  const items: ServiceItem[] =
+    Form.useWatch("items", { form, preserve: true }) ?? props.fallbackItems;
 
-  let order = 0;
-  return serviceData.items.map((item, idx) => {
-    // responsoria is only used for the PPT: read-only full width preview
-    if (item.type === "responsoria") {
-      return (
-        <ResponsoriaPreview key={idx} title={item.title} text={item.text} />
-      );
-    }
-    order++;
+  // HTML5 drag & drop: a row is only draggable while its handle is pressed,
+  // so selecting text inside the inputs keeps working
+  const [armed, setArmed] = useState<number | null>(null);
+  const [dragFrom, setDragFrom] = useState<number | null>(null);
+  const [dragOver, setDragOver] = useState<number | null>(null);
 
-    return (
-      <Flex key={idx} vertical gap={4}>
-        {renderItem(item, idx, order)}
-        {background(idx, item)}
-      </Flex>
-    );
-  });
+  return (
+    <Form.List name="items">
+      {(fields, { add, remove, move }) => {
+        let order = 0;
+        function endDrag() {
+          setArmed(null);
+          setDragFrom(null);
+          setDragOver(null);
+        }
+
+        return (
+          <Flex vertical gap={8}>
+            {fields.map((field) => {
+              // type / title / key never change while editing, so read them from the list
+              const item = items[field.name];
+              if (!item) return null;
+
+              // responsoria is only used for the PPT: read-only full width preview
+              if (item.type === "responsoria") {
+                return (
+                  <ResponsoriaPreview
+                    key={field.key}
+                    title={item.title}
+                    text={item.text}
+                  />
+                );
+              }
+              order++;
+
+              const index = field.name;
+              return (
+                <Flex
+                  key={field.key}
+                  gap={8}
+                  align="flex-start"
+                  draggable={armed === index}
+                  onDragStart={() => setDragFrom(index)}
+                  onDragOver={(evt) => {
+                    if (dragFrom === null) return;
+                    evt.preventDefault();
+                    setDragOver(index);
+                  }}
+                  onDrop={(evt) => {
+                    evt.preventDefault();
+                    if (dragFrom !== null && dragFrom !== index) {
+                      move(dragFrom, index);
+                    }
+                    endDrag();
+                  }}
+                  onDragEnd={endDrag}
+                  style={{
+                    opacity: dragFrom === index ? 0.4 : 1,
+                    borderTop:
+                      dragOver === index &&
+                      dragFrom !== null &&
+                      dragFrom !== index
+                        ? "2px solid #1677ff"
+                        : "2px solid transparent",
+                  }}
+                >
+                  <Button
+                    type="text"
+                    icon={<HolderOutlined />}
+                    style={{ cursor: "grab" }}
+                    onMouseDown={() => setArmed(index)}
+                    onMouseUp={() => setArmed(null)}
+                  />
+                  <Flex vertical gap={4} style={{ flex: 1, minWidth: 0 }}>
+                    {renderItem(item, index, order)}
+                    {showBackground && <BackgroundRow name={[index]} />}
+                  </Flex>
+                  <Button
+                    type="text"
+                    danger
+                    icon={<DeleteOutlined />}
+                    onClick={() => remove(index)}
+                  />
+                </Flex>
+              );
+            })}
+            <Dropdown
+              trigger={["click"]}
+              menu={{
+                items: NEW_ITEMS.map(({ label }, i) => ({
+                  key: i,
+                  label,
+                })),
+                onClick: ({ key }) => add(NEW_ITEMS[+key].create()),
+              }}
+            >
+              <Button type="dashed" icon={<PlusOutlined />} block>
+                Tambah baris
+              </Button>
+            </Dropdown>
+          </Flex>
+        );
+      }}
+    </Form.List>
+  );
 
   function renderItem(
     item: SongItem | TextItem | WartaItem | AlkitabItem,
-    idx: number,
+    index: number,
     order: number,
   ) {
+    const name = [index];
     switch (item.type) {
       case "song":
-        return (
-          <SongInput
-            order={order}
-            item={item}
-            onChange={(val) => updateItem(idx, val)}
-          />
-        );
+        return <SongInput order={order} name={name} />;
       case "text":
         return (
           <TextInput
             order={order}
             title={item.title}
-            reference={item.reference}
-            onChange={(reference) => updateItem(idx, { ...item, reference })}
+            name={name}
+            editable={item.reference !== undefined}
           />
         );
       case "warta":
-        return <TextInput order={order} title={item.title} />;
+        return <TextInput order={order} title={item.title} name={name} />;
       case "alkitab":
         return (
           <>
             <TextInput
               order={order}
               title={item.title}
-              reference={item.reference}
-              onChange={(reference) => updateItem(idx, { ...item, reference })}
+              name={name}
+              editable={item.reference !== undefined}
             />
-            <BibleInput
-              mode={serviceData.mode}
-              info={item.info}
-              onChange={(info) => updateItem(idx, { ...item, info })}
-            />
+            <BibleInput mode={mode} name={name} />
           </>
         );
     }
@@ -470,19 +557,23 @@ export function ServiceForm(props: {
     Object.keys(props.data.serviceData)[0] as ServiceMode,
   );
 
-  const [useBackground, setUseBackground] = useState(true);
+  const [form] = Form.useForm<FormValues>();
+  const useBackground = Form.useWatch("useBackground", form) ?? true;
 
   const [error, setError] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
 
   const serviceData = props.data.serviceData[mode];
 
-  function handleChange(val: ServiceData) {
+  // keep the parent data (used by the PPT / OpenLP generation) in sync with the form
+  function handleValuesChange() {
+    const { items } = form.getFieldsValue(true) as FormValues;
+    if (!serviceData) return;
     props.onChange({
       ...props.data,
       serviceData: {
         ...props.data.serviceData,
-        [mode]: val,
+        [mode]: { ...serviceData, items },
       },
     });
   }
@@ -493,11 +584,19 @@ export function ServiceForm(props: {
   ];
 
   return (
-    <form
+    <Form<FormValues>
+      // remount per mode so the form picks up that mode's items
+      key={mode}
+      form={form}
+      layout="vertical"
       style={{ maxWidth: 896, margin: "0 auto" }}
-      onSubmit={async (evt) => {
-        evt.preventDefault();
-
+      initialValues={{ items: serviceData?.items ?? [], useBackground: true }}
+      onValuesChange={handleValuesChange}
+      onFinishFailed={() =>
+        setError("Periksa kembali isian yang belum lengkap atau tidak valid")
+      }
+      onFinish={async () => {
+        setError(null);
         setGenerating(true);
         await createServiceFile(props.data, useBackground, mode)
           .catch((err) => {
@@ -511,15 +610,18 @@ export function ServiceForm(props: {
         <ModeSelector value={mode} onChange={setMode} data={props.data} />
         {serviceData && (
           <>
-            <Checkbox
-              checked={useBackground}
-              onChange={(evt) => setUseBackground(evt.target.checked)}
+            <Form.Item
+              style={ITEM_STYLE}
+              name="useBackground"
+              valuePropName="checked"
             >
-              Menggunakan background gambar
-            </Checkbox>
-            <Flex vertical gap={8}>
-              {renderItems(serviceData, useBackground, handleChange)}
-            </Flex>
+              <Checkbox>Menggunakan background gambar</Checkbox>
+            </Form.Item>
+            <ServiceItems
+              mode={serviceData.mode}
+              fallbackItems={serviceData.items}
+              showBackground={useBackground}
+            />
             <Flex justify="flex-end" gap={16}>
               <Button style={{ width: 112 }} onClick={props.onReset}>
                 Reset
@@ -549,6 +651,6 @@ export function ServiceForm(props: {
           </>
         )}
       </Flex>
-    </form>
+    </Form>
   );
 }

@@ -22,7 +22,8 @@ export async function createServicePPT(
     addImageSlide(pptx, pdfData.serviceTableImage);
   }
 
-  for (const [index, item] of serviceData.items.entries()) {
+  for (let index = 0; index < serviceData.items.length; index++) {
+    const item = serviceData.items[index];
     function addSeparator() {
       if (index > 0) {
         pptx.addSlide(); // empty separator slide between items

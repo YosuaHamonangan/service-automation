@@ -104,18 +104,31 @@ function OrderCell(props: { order?: number }) {
   );
 }
 
-/** Verses are stored as number[] | "all" but edited as "1,2,3". */
-const versesFieldProps = {
-  getValueProps: (value: number[] | "all" | undefined) => ({
-    value: Array.isArray(value) ? value.join(",") : (value ?? ""),
-  }),
-  normalize: (value: string) =>
-    value
-      .split(",")
-      .map((val) => val.trim())
-      .filter((val) => val !== "" && !isNaN(+val))
-      .map((val) => +val),
-};
+/** Verses are stored as number[] | "all"; edited as tags the user types (Enter / comma to add). */
+function VersesInput(props: {
+  value?: number[] | "all";
+  onChange?: (value: number[] | "all") => void;
+  placeholder?: string;
+}) {
+  const { value, onChange, placeholder } = props;
+  return (
+    <Select
+      mode="tags"
+      style={{ width: "100%" }}
+      placeholder={placeholder}
+      tokenSeparators={[",", " "]}
+      open={false}
+      suffixIcon={null}
+      value={value === "all" ? ["all"] : (value ?? [])}
+      onChange={(vals: (string | number)[]) => {
+        const strs = vals.map((v) => String(v).trim().toLowerCase());
+        if (strs.includes("all")) return onChange?.("all");
+        const nums = strs.filter((v) => v !== "" && !isNaN(+v)).map(Number);
+        onChange?.(nums.filter((n, i) => nums.indexOf(n) === i));
+      }}
+    />
+  );
+}
 
 function SongInput(props: { order: number; name: ItemName }) {
   const { name } = props;
@@ -152,7 +165,6 @@ function SongInput(props: { order: number; name: ItemName }) {
         <Form.Item
           style={ITEM_STYLE}
           name={[...name, "verses"]}
-          {...versesFieldProps}
           rules={[
             {
               validator: (_, value: number[] | "all" | undefined) =>
@@ -162,7 +174,7 @@ function SongInput(props: { order: number; name: ItemName }) {
             },
           ]}
         >
-          <Input placeholder="Ayat" />
+          <VersesInput placeholder="Ayat" />
         </Form.Item>
       </Col>
       <Col span={COL.fourth}>

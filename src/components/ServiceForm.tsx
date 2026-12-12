@@ -117,8 +117,8 @@ function VersesInput(props: {
       style={{ width: "100%" }}
       placeholder={placeholder}
       tokenSeparators={[",", " "]}
-      open={false}
-      suffixIcon={null}
+      options={[{ value: "all", label: "all" }]}
+      notFoundContent={null}
       value={value === "all" ? ["all"] : (value ?? [])}
       onChange={(vals: (string | number)[]) => {
         const strs = vals.map((v) => String(v).trim().toLowerCase());

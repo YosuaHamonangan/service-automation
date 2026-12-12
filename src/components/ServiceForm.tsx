@@ -575,6 +575,12 @@ export function ServiceForm(props: {
 
   const serviceData = props.data.serviceData[mode];
 
+  // the form store outlives the remount, so it would keep the previous mode's
+  // items instead of the new initialValues; reset them on mode change
+  useEffect(() => {
+    form.resetFields(["items"]);
+  }, [mode, form]);
+
   // keep the parent data (used by the PPT / OpenLP generation) in sync with the form
   function handleValuesChange() {
     const { items } = form.getFieldsValue(true) as FormValues;
